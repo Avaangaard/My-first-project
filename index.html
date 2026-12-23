@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111318"><meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
+  <title>School Schedule · 10А</title>
+</head>
+<body>
+  <main class="shell">
+    <header><div><div class="eyebrow">SCHOOL SCHEDULE</div><h1>Расписание <span>10А</span></h1></div><div class="live"><i></i> Облако</div></header>
+    <section class="clock-card"><div><div id="today" class="muted">Загрузка даты…</div><div id="clock" class="clock">--:--</div></div><div class="cloud-state" id="cloudState">Подключение…</div></section>
+    <nav id="days" class="days" aria-label="Дни недели"></nav>
+    <section class="panel">
+      <div class="panel-head"><div><div class="eyebrow">ПЛАН НА ДЕНЬ</div><h2 id="dayTitle">Сегодня</h2></div><button id="refresh" class="ghost">↻ Обновить</button></div>
+      <div id="lessons" class="lessons"><div class="empty">Загружаю расписание…</div></div>
+    </section>
+    <section class="panel bell-panel"><div class="panel-head"><div><div class="eyebrow">ПЕРВАЯ СМЕНА</div><h2>Звонки</h2></div></div><div id="bells" class="bells"></div></section>
+    <footer>Изменения синхронизируются автоматически · 10А</footer>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="app.js"></script>
+</body></html>
