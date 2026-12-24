@@ -418,7 +418,9 @@ document.querySelector("#generateJoinCode").onclick=async()=>{
  const inviteUrl=new URL(window.location.href);inviteUrl.searchParams.set("join",data);
  document.querySelector("#ownerInviteLink").value=inviteUrl.toString();
  document.querySelector("#ownerInviteRow").hidden=false;
- document.querySelector("#ownerClassMessage").textContent="Код и пригласительная ссылка созданы. Отправь ссылку одноклассникам.";
+ saveStore("calendarOwnerInvite_"+currentUser.id,{code:data,link:inviteUrl.toString()});
+ button.textContent="Сменить код";
+ document.querySelector("#ownerClassMessage").textContent="Код и пригласительная ссылка сохранены на этом устройстве. Отправь ссылку одноклассникам.";
 };
 document.querySelector("#copyOwnerInvite").onclick=async()=>{const field=document.querySelector("#ownerInviteLink");try{await navigator.clipboard.writeText(field.value);document.querySelector("#ownerClassMessage").textContent="Пригласительная ссылка скопирована.";}catch{field.focus();field.select();document.querySelector("#ownerClassMessage").textContent="Выдели ссылку и скопируй её вручную.";}};
 const incomingInvite=new URL(window.location.href).searchParams.get("join");
