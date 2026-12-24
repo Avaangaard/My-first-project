@@ -2,7 +2,7 @@
   "use strict";
   const SUPABASE_URL = "https://zmrmzmvhtrcwfoltuwgm.supabase.co";
   const SUPABASE_KEY = "sb_publishable_kSjJozDOPvIo6O3t73yIvQ_uLz_wgOv";
-  const client = window.supabase?.createClient?.(SUPABASE_URL, SUPABASE_KEY);
+  const client = window.schoolSupabaseClient || window.supabase?.createClient?.(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}});
   if (!client) return;
 
   const labels = {
@@ -28,7 +28,7 @@
       const parsed = JSON.parse(localStorage.getItem(key()) || "{}");
       return {
         order: Array.isArray(parsed.order) ? parsed.order : [],
-        hidden: Array.isArray(parsed.hidden) ? parsed.hidden : []
+        hidden: Array.isArray(parsed.hidden) ? parsed.hidden.filter(id => id !== "interfaceSettings") : []
       };
     } catch {
       return { order: [], hidden: [] };
@@ -54,7 +54,7 @@
     const liveOrder = buttons.map(button => button.dataset.tab);
     if (liveOrder.join("|") !== order.join("|")) order.forEach(id => nav.append(byId.get(id)));
     buttons.forEach(button => {
-      button.hidden = currentConfig.hidden.includes(button.dataset.tab);
+      button.hidden = button.dataset.tab !== "interfaceSettings" && currentConfig.hidden.includes(button.dataset.tab);
       button.setAttribute("aria-hidden", String(button.hidden));
     });
     const empty = document.querySelector("#extraTabsEmpty");
@@ -93,8 +93,11 @@
       label.className = "personal-nav-label";
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
-      checkbox.checked = !currentConfig.hidden.includes(id);
+      checkbox.checked = id === "interfaceSettings" || !currentConfig.hidden.includes(id);
+      checkbox.disabled = id === "interfaceSettings";
+      if (checkbox.disabled) checkbox.title = "Этот раздел всегда остаётся доступен, чтобы можно было вернуть скрытые вкладки.";
       checkbox.addEventListener("change", () => {
+        if (id === "interfaceSettings") return;
         currentConfig.hidden = checkbox.checked
           ? currentConfig.hidden.filter(value => value !== id)
           : [...new Set([...currentConfig.hidden, id])];
@@ -140,7 +143,7 @@
     heading.textContent = "Настройка вкладок";
     const description = document.createElement("p");
     description.className = "auth-copy";
-    description.textContent = "Скрывай ненужные разделы и меняй их порядок. Настройки сохраняются отдельно для этого аккаунта на данном устройстве.";
+    description.textContent = "Скрывай ненужные разделы и меняй их порядок. Настройки сохраняются отдельно для этого аккаунта на данном устройстве. Вкладка настроек всегда остаётся доступной.";
     const host = document.createElement("div");
     host.id = "personalNavControls";
     host.className = "personal-nav-controls";
