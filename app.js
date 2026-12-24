@@ -70,6 +70,12 @@ function cacheScope(){return currentUser?"user_"+currentUser.id:"class_10A_guest
 function mergeCacheRows(existing,incoming,keyFn){const map=new Map((existing||[]).map(x=>[keyFn(x),x]));(incoming||[]).forEach(x=>map.set(keyFn(x),x));return [...map.values()];}
 function updateOfflineUi(){const online=navigator.onLine;const state=document.querySelector("#cloudState");if(state&&!online)state.textContent="Офлайн · сохранённые данные";const addEvent=document.querySelector("#addEventOpen");if(addEvent){addEvent.disabled=!online;addEvent.title=online?"Добавить событие":"Добавление доступно при подключении к интернету";}const addLesson=document.querySelector("#addLessonOpen");if(addLesson){addLesson.disabled=!online;addLesson.title=online?"Добавить урок":"Редактирование доступно при подключении к интернету";}const eventSubmit=document.querySelector("#eventForm button[type=submit]");if(eventSubmit)eventSubmit.disabled=!online;const lessonSubmit=document.querySelector("#lessonForm button[type=submit]");if(lessonSubmit)lessonSubmit.disabled=!online;}
 
+function applyAppearance(settings={}){
+ const s={accent:settings.accent||"violet",textSize:settings.textSize||"normal",compact:!!settings.compact};
+ document.body.dataset.accent=s.accent;document.body.dataset.textSize=s.textSize;document.body.classList.toggle("compact-ui",s.compact);
+}
+function readAppearance(){return readStore(scopedKey("calendarAppearance"),{});}
+function saveAppearance(){const s={accent:document.querySelector("#settingsAccent").value,textSize:document.querySelector("#settingsTextSize").value,compact:document.querySelector("#settingsCompact").checked};saveStore(scopedKey("calendarAppearance"),s);applyAppearance(s);}
 function applyTheme(theme){
  const selectedTheme=theme==="light"?"light":"dark";
  document.body.dataset.theme=selectedTheme;
@@ -78,7 +84,7 @@ function applyTheme(theme){
  localStorage.setItem("calendarTheme",selectedTheme);
 }
 document.querySelector("#themeToggle").onclick=()=>applyTheme(document.body.dataset.theme==="dark"?"light":"dark");
-applyTheme(localStorage.getItem("calendarTheme")||"dark");
+applyTheme(localStorage.getItem("calendarTheme")||"dark");applyAppearance(readAppearance());applyAppearance(readAppearance());
 
 function restoreOwnerInvite(){
  if(!currentUser)return;
@@ -98,7 +104,7 @@ function restoreOwnerInvite(){
 }
 function tick(){const d=new Date();document.querySelector("#clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});document.querySelector("#today").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});renderNextLesson();}
 function activateTab(name){
- const all=["calendar","schedule","notes","chat","members","notifications","holidays","history","management","profile"];
+ const all=["calendar","schedule","notes","chat","members","notifications","holidays","history","management","profile","controlCenter"];
  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
  all.forEach(t=>{const view=document.querySelector("#"+t+"View");if(view)view.hidden=t!==name;});
  if(name==="calendar"){renderCalendar();renderSelectedEvents();}
@@ -109,6 +115,7 @@ function activateTab(name){
  if(name==="holidays")renderHolidays();
  if(name==="history")loadHistoryExtra();
  if(name==="profile")renderProfileSummary();
+ if(name==="controlCenter"){loadControlCenter();}
  if(name==="management"){const p=document.querySelector("#classAccessPanel");if(p)p.hidden=false;}
 }
 document.querySelectorAll(".tab-btn").forEach(b=>b.addEventListener("click",()=>activateTab(b.dataset.tab)));
@@ -128,6 +135,8 @@ function setupExtraTabs(){
  const nav=document.querySelector("#extraTabsNav");nav.innerHTML="";
  extraTabDefs.forEach(([key,icon,label])=>{const b=document.createElement("button");b.type="button";b.className="tab-btn";b.dataset.tab=key;b.innerHTML="<span>"+icon+"</span>"+label;b.addEventListener("click",()=>activateTab(key));registerExtraTab(b);});
  document.querySelector("#classAccessPanel")?.setAttribute("data-management-panel","true");
+ const creator=currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5";
+ if(creator){const ga=document.querySelector("#globalAdminArea"),target=document.querySelector("#controlCenterContent");if(ga&&target&&!target.contains(ga))target.append(ga);document.querySelector("#controlCenterOpen").hidden=false;}
  const manage=document.querySelector("#managementView");const access=document.querySelector("#classAccessPanel");
  if(manage&&access&&!manage.contains(access))manage.append(access);
  const history=document.querySelector("#historyView");const journal=document.querySelector("#refreshHistory")?.closest(".panel");
@@ -136,6 +145,14 @@ function setupExtraTabs(){
  document.querySelector("#openClassManagement")?.addEventListener("click",()=>{const p=document.querySelector("#classAccessPanel");if(p){p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"start"});}});
  document.querySelector("#openProfileFromTab")?.addEventListener("click",()=>document.querySelector("#profileOpen").click());
  document.querySelector("#refreshClassNotifications")?.addEventListener("click",loadClassNotifications);
+ document.querySelector("#controlCenterOpen")?.addEventListener("click",()=>activateTab("controlCenter"));
+ document.querySelector("#controlCenterClose")?.addEventListener("click",()=>activateTab("calendar"));
+ document.querySelector("#controlCenterRefresh")?.addEventListener("click",()=>loadPlatformRoles());
+ document.querySelector("#refreshPlatformActivity")?.addEventListener("click",loadPlatformActivity);
+ document.querySelector("#platformAnnouncementForm")?.addEventListener("submit",sendPlatformAnnouncement);
+ document.querySelector("#installAppOpen")?.addEventListener("click",()=>document.querySelector("#installHelp").hidden=false);
+ document.querySelector("#installHelpClose")?.addEventListener("click",()=>document.querySelector("#installHelp").hidden=true);
+ document.querySelector("#installHelpDone")?.addEventListener("click",()=>document.querySelector("#installHelp").hidden=true);
 }
 async function loadHistoryExtra(){
  const host=document.querySelector("#historyListExtra");if(!host)return;
@@ -146,7 +163,39 @@ async function loadHistoryExtra(){
  if(!data?.length){host.innerHTML='<div class="empty">Изменений пока нет.</div>';return;}
  data.forEach(item=>{const card=document.createElement("article");card.className="history-item";const head=document.createElement("div");head.className="history-head";const title=document.createElement("strong");title.textContent=(item.source_table==="user_schedule_entries"?"Урок · ":"Событие · ")+({INSERT:"Добавлено",UPDATE:"Изменено",DELETE:"Удалено"}[item.operation]||item.operation);const time=document.createElement("time");time.textContent=new Date(item.changed_at).toLocaleString("ru-RU");head.append(title,time);const payload=item.new_data||item.old_data||{};const detail=document.createElement("p");detail.textContent=item.source_table==="user_schedule_entries"?[payload.lesson_date,payload.subject,payload.start_time?.slice(0,5),payload.end_time?.slice(0,5)].filter(Boolean).join(" · "):[payload.event_date,payload.title].filter(Boolean).join(" · ");card.append(head,detail);host.append(card);});
 }
-function setExtraStatus(id,msg){const el=document.querySelector("#"+id);if(el)el.textContent=msg;}
+
+async function loadControlCenter(users){
+ const host=document.querySelector("#platformStats");if(!host||currentUser?.id!=="74aceade-0c98-428a-a4b3-aeadc0dcd7d5")return;
+ const rows=users||[];
+ const active=rows.filter(x=>!x.is_blocked).length,blocked=rows.length-active;
+ const {data:groups,error}=await db.rpc("admin_list_classes");
+ const classCount=error?0:(groups||[]).length;
+ const memberCount=(groups||[]).reduce((n,g)=>n+(g.members?.length||0),0);
+ host.innerHTML="";
+ [[ "Пользователи",rows.length ],["Активные",active],["Отключённые",blocked],["Классы",classCount],["Участия в классах",memberCount]].forEach(([label,value])=>{const card=document.createElement("article");card.className="platform-stat-card";const strong=document.createElement("strong");strong.textContent=String(value);const small=document.createElement("span");small.textContent=label;card.append(strong,small);host.append(card);});
+ const audience=document.querySelector("#announcementAudience");if(audience){const current=audience.value;audience.innerHTML='<option value="all">Всем пользователям</option>';(groups||[]).forEach(g=>{const o=document.createElement("option");o.value=String(g.id);o.textContent="Класс "+g.class_name;audience.append(o);});audience.value=[...audience.options].some(o=>o.value===current)?current:"all";}
+ await loadPlatformActivity();
+}
+async function loadPlatformActivity(){
+ const host=document.querySelector("#platformActivityList");if(!host)return;
+ host.textContent="Загружаю журнал…";
+ const {data,error}=await db.rpc("admin_get_platform_activity",{p_limit:60});
+ if(error){host.textContent="Не удалось загрузить журнал: "+error.message;return;}
+ host.innerHTML="";
+ if(!data?.length){host.innerHTML='<div class="empty">Платформенных действий пока нет. Новые изменения будут появляться здесь.</div>';return;}
+ const labels={"class_groups.insert":"Создан класс","class_groups.update":"Изменён класс","class_groups.delete":"Удалён класс","class_members.insert":"Пользователь вступил в класс","class_members.delete":"Пользователь удалён из класса","platform_role.insert":"Назначена роль","platform_role.delete":"Снята роль","platform_access.insert":"Ограничен доступ","platform_access.delete":"Доступ восстановлен","announcement.sent":"Отправлено объявление"};
+ data.forEach(item=>{const card=document.createElement("article");card.className="history-item";const head=document.createElement("div");head.className="history-head";const title=document.createElement("strong");title.textContent=labels[item.action]||item.action;const time=document.createElement("time");time.textContent=new Date(item.created_at).toLocaleString("ru-RU");head.append(title,time);const detail=document.createElement("p");const d=item.details||{};detail.textContent=[d.class_name,d.title,d.recipient_count?("Получателей: "+d.recipient_count):null,d.user_id?("ID: "+d.user_id.slice(0,8)):null].filter(Boolean).join(" · ")||"Без дополнительных сведений";card.append(head,detail);host.append(card);});
+}
+async function sendPlatformAnnouncement(e){
+ e.preventDefault();const status=document.querySelector("#announcementStatus");const title=document.querySelector("#announcementTitle").value.trim();const body=document.querySelector("#announcementBody").value.trim();const value=document.querySelector("#announcementAudience").value;const groupId=value==="all"?null:Number(value);
+ if(!title||!body){status.textContent="Заполни заголовок и текст.";return;}
+ const button=document.querySelector("#platformAnnouncementForm button[type=submit]");button.disabled=true;status.textContent="Отправляю…";
+ const {data,error}=await db.rpc("admin_broadcast_platform_announcement",{p_title:title,p_body:body,p_group_id:groupId});
+ button.disabled=false;
+ if(error){status.textContent="Не удалось отправить: "+error.message;return;}
+ status.textContent="Объявление отправлено. Получателей: "+data+".";document.querySelector("#platformAnnouncementForm").reset();await loadPlatformActivity();
+}
+\nfunction setExtraStatus(id,msg){const el=document.querySelector("#"+id);if(el)el.textContent=msg;}
 function renderProfileSummary(){
  const host=document.querySelector("#profileSummary");if(!host)return;host.innerHTML="";
  const rows=[["Имя",userProfile?.display_name||"Не указано"],["Класс",userProfile?.class_name||"Не указан"],["Почта",currentUser?.email||"Гостевой режим"]];
@@ -464,6 +513,8 @@ async function loadClassAccess(){
  if(adminError){document.querySelector("#classRoleLabel").textContent="Проверка прав не удалась";return;}
  const isCreator=currentUser.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5";
  document.querySelector("#globalAdminArea").hidden=!isAdmin;
+ document.querySelector("#controlCenterOpen").hidden=!isCreator;
+ if(isCreator){const ga=document.querySelector("#globalAdminArea"),target=document.querySelector("#controlCenterContent");if(ga&&target&&!target.contains(ga))target.append(ga);panel.hidden=true;}
  document.querySelector("#ownerClassArea").hidden=true;
  document.querySelector("#joinClassArea").hidden=isAdmin;
  document.querySelector("#classRoleLabel").textContent=isCreator?"Создатель платформы":isAdmin?"Администратор платформы":"Участник";
@@ -726,11 +777,11 @@ document.querySelector("#setupForm").onsubmit=async e=>{
  }
  await enterApp(currentUser,data);
 };
-function openProfileSettings(){const panel=document.querySelector("#profileSettings");panel.hidden=false;document.querySelector("#settingsDisplayName").value=userProfile?.display_name||"";document.querySelector("#settingsEmail").value=currentUser?.email||"Гостевой режим";document.querySelector("#settingsClass").value=userProfile?.class_name||"10А";document.querySelector("#settingsTheme").value=localStorage.getItem("calendarTheme")||"dark";const base=new URL(window.location.href);base.search="";base.hash="";document.querySelector("#appShareLink").value=base.toString();document.querySelector("#profileSettingsMessage").textContent=navigator.onLine?"Можно изменить имя профиля и оформление приложения.":"Офлайн: профиль доступен только для просмотра.";document.querySelector("#saveProfileSettings").disabled=!currentUser||!navigator.onLine;}
+function openProfileSettings(){const panel=document.querySelector("#profileSettings");panel.hidden=false;document.querySelector("#settingsDisplayName").value=userProfile?.display_name||"";document.querySelector("#settingsEmail").value=currentUser?.email||"Гостевой режим";document.querySelector("#settingsClass").value=userProfile?.class_name||"10А";document.querySelector("#settingsTheme").value=localStorage.getItem("calendarTheme")||"dark";const appearance=readAppearance();document.querySelector("#settingsAccent").value=appearance.accent||"violet";document.querySelector("#settingsTextSize").value=appearance.textSize||"normal";document.querySelector("#settingsCompact").checked=!!appearance.compact;const base=new URL(window.location.href);base.search="";base.hash="";document.querySelector("#appShareLink").value=base.toString();document.querySelector("#profileSettingsMessage").textContent=navigator.onLine?"Можно изменить имя профиля и оформление приложения.":"Офлайн: профиль доступен только для просмотра.";document.querySelector("#saveProfileSettings").disabled=!currentUser||!navigator.onLine;}
 function closeProfileSettings(){document.querySelector("#profileSettings").hidden=true;}
 document.querySelector("#profileOpen").onclick=openProfileSettings;document.querySelector("#accountButton").onclick=openProfileSettings;document.querySelector("#profileClose").onclick=closeProfileSettings;
 document.querySelector("#profileSettings").addEventListener("click",e=>{if(e.target.id==="profileSettings")closeProfileSettings();});
-document.querySelector("#profileSettingsForm").onsubmit=async e=>{e.preventDefault();const msg=document.querySelector("#profileSettingsMessage");if(!currentUser||!navigator.onLine){msg.textContent="Для сохранения профиля подключись к интернету.";return;}const display_name=document.querySelector("#settingsDisplayName").value.trim();if(!display_name){msg.textContent="Укажи имя или ник.";return;}const button=document.querySelector("#saveProfileSettings");button.disabled=true;msg.textContent="Сохраняю…";const {data,error}=await db.from("user_profiles").update({display_name}).eq("user_id",currentUser.id).select().single();button.disabled=false;if(error){msg.textContent="Не удалось сохранить: "+error.message;return;}userProfile=data;saveStore("profileCache_"+currentUser.id,data);applyTheme(document.querySelector("#settingsTheme").value);document.querySelector("#accountLabel").textContent=(data.display_name||currentUser.email)+" · "+data.class_name;document.querySelector("#profileOpen").textContent="⚙ "+(data.display_name||"Профиль");renderProfileSummary();msg.textContent="Профиль сохранён.";};
+document.querySelector("#profileSettingsForm").onsubmit=async e=>{e.preventDefault();const msg=document.querySelector("#profileSettingsMessage");if(!currentUser||!navigator.onLine){msg.textContent="Для сохранения профиля подключись к интернету.";return;}const display_name=document.querySelector("#settingsDisplayName").value.trim();if(!display_name){msg.textContent="Укажи имя или ник.";return;}const button=document.querySelector("#saveProfileSettings");button.disabled=true;msg.textContent="Сохраняю…";const {data,error}=await db.from("user_profiles").update({display_name}).eq("user_id",currentUser.id).select().single();button.disabled=false;if(error){msg.textContent="Не удалось сохранить: "+error.message;return;}userProfile=data;saveStore("profileCache_"+currentUser.id,data);applyTheme(document.querySelector("#settingsTheme").value);saveAppearance();document.querySelector("#accountLabel").textContent=(data.display_name||currentUser.email)+" · "+data.class_name;document.querySelector("#profileOpen").textContent="⚙ "+(data.display_name||"Профиль");renderProfileSummary();msg.textContent="Профиль сохранён.";};
 document.querySelector("#copyAppLink").onclick=async()=>{const field=document.querySelector("#appShareLink");try{await navigator.clipboard.writeText(field.value);document.querySelector("#profileSettingsMessage").textContent="Ссылка на приложение скопирована.";}catch{field.focus();field.select();document.querySelector("#profileSettingsMessage").textContent="Скопируй выделенную ссылку вручную.";}};
 document.querySelector("#settingsReload").onclick=async()=>{const button=document.querySelector("#settingsReload");button.disabled=true;button.textContent="Проверяю обновления…";try{if("serviceWorker"in navigator){const registration=await navigator.serviceWorker.getRegistration("./");if(registration){await registration.update();if(registration.waiting)registration.waiting.postMessage({type:"SKIP_WAITING"});}}}catch(error){console.warn(error);}window.location.reload();};
 document.querySelector("#settingsSignOut").onclick=async()=>{if(currentUser)await db.auth.signOut();currentUser=null;userProfile=null;closeProfileSettings();document.querySelector("#appShell").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#authGate").hidden=false;};
