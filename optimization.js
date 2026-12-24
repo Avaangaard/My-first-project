@@ -18,7 +18,7 @@
         if(typeof db==="undefined"||!db.auth)return "Клиент Supabase не найден";
         const {data,error}=await db.auth.getSession();
         if(error)return "Ошибка проверки";
-        return data?.session?"Выполнен вход":"Гостевой режим";
+        return data?.session?"Сессия активна":"Сессия не найдена";
       } catch { return "Не удалось проверить"; }
     }],
     ["Локальное хранилище",()=> {
@@ -101,7 +101,7 @@
     }
   }
   function refreshData() {
-    ["refresh","refreshClassNotifications","refreshHistory"].forEach(id=>$(id)?.click());
+    ["refresh","refreshClassNotifications","refreshHistoryExtra","refreshHistory"].forEach(id=>$(id)?.click());
     setStatus("Отправлены команды обновления доступных разделов. Некоторые данные обновляются только при открытии соответствующей вкладки.");
   }
   function init() {
