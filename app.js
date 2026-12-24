@@ -144,7 +144,7 @@ function setupExtraTabs(){
  const history=document.querySelector("#historyView");const journal=document.querySelector("#refreshHistory")?.closest(".panel");
  if(history&&journal&&!history.contains(journal)){journal.querySelector("#historyList").id="historyListExtra";history.querySelector(".panel").replaceWith(journal);journal.querySelector("#refreshHistory").id="refreshHistoryExtra";}
  document.querySelector("#refreshHistoryExtra")?.addEventListener("click",loadHistoryExtra);
- document.querySelector("#openClassManagement")?.addEventListener("click",()=>{const p=document.querySelector("#classAccessPanel");if(p){p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"start"});}});
+ document.querySelector("#openClassManagement")?.addEventListener("click",()=>{const creator=currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5";if(creator){activateTab("controlCenter");setTimeout(()=>document.querySelector("#adminClassList")?.scrollIntoView({behavior:"smooth",block:"start"}),80);return;}const p=document.querySelector("#classAccessPanel");if(p){p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"start"});}});
  document.querySelector("#openProfileFromTab")?.addEventListener("click",()=>document.querySelector("#profileOpen").click());
  document.querySelector("#refreshClassNotifications")?.addEventListener("click",loadClassNotifications);
  
@@ -241,22 +241,23 @@ async function loadCreatorChatOptions(){
  return true;
 }
 document.querySelector("#creatorChatPicker")?.addEventListener("change",async e=>{const id=Number(e.target.value);if(!Number.isFinite(id)||!id)return;activeClassGroupId=id;const opt=e.target.selectedOptions[0];document.querySelector("#chatClassLabel").textContent=opt?.textContent?.replace(/^Чат /,"")||"Класс";await loadClassChat();});
+let classChatLoadToken=0;
 async function loadClassChat(){
  const host=document.querySelector("#chatMessages");if(!host)return;
- const creator=currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0d7d5";
- if(creator){const ok=await loadCreatorChatOptions();if(!ok)return;}
- if(!currentUser||(!activeClassGroupId&&currentUser.id!=="74aceade-0c98-428a-a4b3-aeadc0d7d5")){host.innerHTML='<div class="empty">Войди и вступи в класс, чтобы пользоваться чатом.</div>';return;}
+ if(creator){const ok=await loadCreatorChatOptions();if(!ok){if(classChatChannel){db.removeChannel(classChatChannel);classChatChannel=null;}return;}}
+ if(!currentUser||!activeClassGroupId){host.innerHTML='<div class="empty">Войди и вступи в класс, чтобы пользоваться чатом.</div>';return;}
+ const status=document.querySelector("#chatStatus");if(status)status.textContent=creator?"Режим создателя: ты можешь читать и писать во все классы.":"Сообщения видны только участникам твоего класса.";
  host.innerHTML='<div class="empty">Загружаю сообщения…</div>';
- const {data,error}=await db.from("class_messages").select("id,sender_id,body,created_at").eq("group_id",activeClassGroupId).order("created_at",{ascending:true}).limit(100);
+ const selectedGroupId=activeClassGroupId;
  if(error){host.textContent="Не удалось загрузить чат: "+error.message;return;}
- const ids=[...new Set((data||[]).map(x=>x.sender_id))];let profiles=[],roleRows=[];
+ if(loadToken!==classChatLoadToken||selectedGroupId!==activeClassGroupId)return;if(error){host.textContent="Не удалось загрузить чат: "+error.message;return;}
  if(ids.length){const p=await db.from("user_profiles").select("user_id,display_name").in("user_id",ids);if(!p.error)profiles=p.data||[];}
  const roleResult=await db.rpc("chat_sender_roles",{p_group_id:activeClassGroupId});if(!roleResult.error)roleRows=roleResult.data||[];
  const names=new Map(profiles.map(x=>[x.user_id,x.display_name||"Участник"]));
  const roles=new Map(roleRows.map(x=>[x.user_id,x]));
  renderClassMessages(data||[],names,roles);
- if(classChatChannel)db.removeChannel(classChatChannel);
- classChatChannel=db.channel("class-chat-"+activeClassGroupId).on("postgres_changes",{event:"*",schema:"public",table:"class_messages",filter:"group_id=eq."+activeClassGroupId},()=>loadClassChat()).subscribe();
+ if(loadToken!==classChatLoadToken||selectedGroupId!==activeClassGroupId)return;
+ classChatChannel=db.channel("class-chat-"+selectedGroupId).on("postgres_changes",{event:"*",schema:"public",table:"class_messages",filter:"group_id=eq."+activeClassGroupId},()=>loadClassChat()).subscribe();
 }
 function renderClassMessages(rows,names=new Map(),roles=new Map()){
  const host=document.querySelector("#chatMessages");if(!host)return;host.innerHTML="";
