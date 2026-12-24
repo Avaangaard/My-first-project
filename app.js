@@ -127,7 +127,7 @@ function renderCalendar(){
   const d=new Date(y,m,n),events=allEventsForDate(d),cell=document.createElement("button");cell.className="calendar-cell"+(iso(d)===iso(selected)?" selected":"")+(iso(d)===iso(new Date())?" today":"");
   cell.innerHTML=`<span>${n}</span><i class="cell-dots"></i>`;
   const dots=cell.querySelector(".cell-dots");const kinds=[...new Set(events.map(e=>e.kind))];kinds.slice(0,3).forEach(kind=>{const dot=document.createElement("i");dot.className="dot "+(kind==="holiday"||kind==="memorial"?"holiday-dot":kind==="vacation"?"vacation-dot":"plan-dot");dots.append(dot);});
-  cell.title=events.map(e=>e.title).join(", ");cell.onclick=()=>{selected=d;renderCalendar();renderSelectedEvents();};host.append(cell);
+  cell.title=events.map(e=>e.title).join(", ");cell.onclick=()=>{selected=d;renderDays();renderCalendar();renderSelectedEvents();loadSchedule();};host.append(cell);
  }
 }
 function renderSelectedEvents(){
@@ -162,5 +162,6 @@ document.querySelector("#reloadApp").onclick=async()=>{const button=document.que
 document.querySelector("#prevWeek").onclick=()=>shiftWeek(-1);
 document.querySelector("#nextWeek").onclick=()=>shiftWeek(1);
 db.channel("schedule-live").on("postgres_changes",{event:"*",schema:"public",table:"schedule_entries"},()=>loadSchedule()).subscribe();
+db.channel("calendar-live").on("postgres_changes",{event:"*",schema:"public",table:"schedule_events"},()=>loadCloudEvents()).subscribe();
 tick();setInterval(tick,1000);setInterval(renderLessons,30000);renderDays();renderBells();renderCalendar();renderSelectedEvents();renderNotes();loadSchedule();loadCloudEvents();scheduleNotifications();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>scheduleNotifications()).catch(console.warn));
