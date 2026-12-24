@@ -48,7 +48,8 @@
     const byId = new Map(buttons.map(button => [button.dataset.tab, button]));
     const order = [...currentConfig.order.filter(id => byId.has(id))];
     buttons.forEach(button => { if (!order.includes(button.dataset.tab)) order.push(button.dataset.tab); });
-    order.forEach(id => nav.append(byId.get(id)));
+    const liveOrder = buttons.map(button => button.dataset.tab);
+    if (liveOrder.join("|") !== order.join("|")) order.forEach(id => nav.append(byId.get(id)));
     buttons.forEach(button => {
       button.hidden = currentConfig.hidden.includes(button.dataset.tab);
       button.setAttribute("aria-hidden", String(button.hidden));
