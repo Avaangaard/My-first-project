@@ -72,3 +72,5 @@ body[data-theme="light"] .class-access-panel{border-color:#d4cafa}
 body[data-theme="light"] .class-role{background:#e8e3ff;color:#51429b}
 body[data-theme="light"] .class-notification-toast{background:#fff;color:#273044}
 @media(max-width:390px){.header-actions{gap:5px}.theme-toggle{font-size:10px;padding:7px}.live{font-size:10px;padding:7px 8px}}
+
+.profile-open{font-size:11px;max-width:105px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.profile-overlay{position:fixed;inset:0;z-index:1000;background:#05070bbd;display:grid;align-items:end;justify-items:center;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}.profile-overlay[hidden]{display:none}.profile-sheet{width:min(100%,560px);max-height:88vh;overflow:auto;background:var(--panel,#191c24);border:1px solid var(--line,#292e39);border-radius:24px;padding:18px;box-shadow:0 20px 70px #0008}.profile-tools{display:flex;flex-direction:column;gap:8px;margin-top:14px}.profile-tools button{width:100%;text-align:left;padding:12px}.profile-sheet .panel-head{margin-bottom:8px}.profile-sheet input[readonly]{opacity:.7}
