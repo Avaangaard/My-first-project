@@ -133,7 +133,7 @@ async function loadCloudEvents(){
  const from=new Date(monthCursor.getFullYear(),monthCursor.getMonth(),1);const to=new Date(from.getFullYear(),from.getMonth()+2,0);cloudEvents=[];personalEvents=[];
  if(!currentUser||userProfile?.schedule_mode==="shared_10a"){const r=await db.from("schedule_events").select("*").eq("class_name","10А").gte("event_date",iso(from)).lte("event_date",iso(to)).order("event_date");if(!r.error)cloudEvents=r.data||[];}
  if(currentUser){const r=await db.from("user_calendar_events").select("*").gte("event_date",iso(from)).lte("event_date",iso(to)).order("event_date");if(!r.error)personalEvents=r.data||[];}
- renderCalendar();renderSelectedEvents();
+ renderCalendar();renderSelectedEvents();scheduleSmartNotifications();loadHistory();
 }
 function dateKeyParts(date){return iso(date).slice(5);}
 function staticEventsForDate(date){
