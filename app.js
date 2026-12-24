@@ -113,10 +113,11 @@ function restoreOwnerInvite(){
 function tick(){const d=new Date();document.querySelector("#clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});document.querySelector("#today").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});renderNextLesson();}
 function activateTab(name){
  if(!["home","calendar","schedule","notes"].includes(name))setExtraTabsExpanded(false);
- const all=["home","calendar","schedule","notes","homework","chat","members","notifications","holidays","history","management","profile","interfaceSettings","optimization","controlCenter"];
+ const all=["home","calendar","schedule","notes","homework","chat","members","notifications","holidays","history","management","profile","interfaceSettings","optimization","controlCenter","school2"];
  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
  all.forEach(t=>{const view=document.querySelector("#"+t+"View");if(view)view.hidden=t!==name;});
  if(name==="home"){window.renderDashboard?.();window.loadClassHomework?.();}
+ if(name==="school2"){window.initSchoolHub20?.();}
  if(name==="calendar"){renderCalendar();renderSelectedEvents();}
  if(name==="notes")renderNotes();
  if(name==="homework")window.loadClassHomework?.();
@@ -141,7 +142,7 @@ function registerExtraTab(button){const nav=document.querySelector("#extraTabsNa
 let activeClassGroupId=null, classChatChannel=null, chatReplyTarget=null;
 const extraTabDefs=[
  ["homework","✎","Домашние задания"],["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"],["holidays","☼","Праздники и каникулы"],
- ["history","↺","История"],["management","⚙","Управление"],["profile","◉","Мой профиль"],["interfaceSettings","☷","Настройки интерфейса"],["optimization","⌁","Оптимизация"]
+ ["history","↺","История"],["management","⚙","Управление"],["profile","◉","Мой профиль"],["interfaceSettings","☷","Настройки интерфейса"],["optimization","⌁","Оптимизация"],["school2","✦","School Hub 2.0"]
 ];
 let extraTabsHandlersBound=false;
 function setupExtraTabs(){
@@ -291,19 +292,22 @@ async function loadClassChat(){
  const names=new Map(profiles.map(x=>[x.user_id,x.display_name||"Участник"]));
  const roles=new Map(roleRows.map(x=>[x.user_id,x]));
  renderClassMessages(data||[],names,roles,reactionRows);
+ window.loadSchoolHubChatAttachments?.(messageIds);
+ window.loadSchoolHubPolls?.(selectedGroupId);
  if(classChatChannel)db.removeChannel(classChatChannel);
  classChatChannel=db.channel("class-chat-"+selectedGroupId)
   .on("postgres_changes",{event:"*",schema:"public",table:"class_messages",filter:"group_id=eq."+selectedGroupId},()=>loadClassChat())
   .on("postgres_changes",{event:"*",schema:"public",table:"class_message_reactions"},()=>loadClassChat())
   .subscribe();
 }
+window.schoolLoadClassChat=loadClassChat;
 function renderClassMessages(rows,names=new Map(),roles=new Map(),reactionRows=[]){
  const host=document.querySelector("#chatMessages");if(!host)return;host.innerHTML="";
  if(!rows.length){host.innerHTML='<div class="empty">Сообщений пока нет. Начни разговор!</div>';return;}
  const reactionsByMessage=new Map();
  reactionRows.forEach(r=>{const list=reactionsByMessage.get(r.message_id)||[];list.push(r);reactionsByMessage.set(r.message_id,list);});
  rows.forEach(m=>{
-  const card=document.createElement("article");card.className="chat-message"+(m.sender_id===currentUser?.id?" own":"");
+  const card=document.createElement("article");card.className="chat-message"+(m.sender_id===currentUser?.id?" own":"");card.dataset.messageId=String(m.id);
   if(m.reply_to_id){
    const parent=rows.find(x=>x.id===m.reply_to_id);
    const quote=document.createElement("div");quote.className="chat-reply-quote";
@@ -608,11 +612,12 @@ document.querySelector("#disableSmartNotifications").onclick=()=>{
  reminderTimers.forEach(clearTimeout);reminderTimers=[];
  document.querySelector("#smartNotificationStatus").textContent="Умные напоминания выключены.";
 };
-document.querySelector("#noteForm").onsubmit=e=>{e.preventDefault();const title=document.querySelector("#noteTitle").value.trim(),body=document.querySelector("#noteBody").value.trim();if(!title||!body)return;notes.unshift({id:Date.now(),title,body,created:new Date().toISOString()});saveStore(scopedKey("schoolCalendarNotes"),notes);document.querySelector("#noteForm").reset();renderNotes();};
+document.querySelector("#noteForm").onsubmit=e=>{e.preventDefault();const title=document.querySelector("#noteTitle").value.trim(),body=document.querySelector("#noteBody").value.trim();if(!title||!body)return;notes.unshift({id:Date.now(),title,body,created:new Date().toISOString()});saveStore(scopedKey("schoolCalendarNotes"),notes);document.querySelector("#noteForm").reset();renderNotes();window.syncSchoolNotes?.(notes);};
 function renderNotes(){
  const host=document.querySelector("#notesList");host.innerHTML="";if(!notes.length){host.innerHTML='<div class="empty">Заметок пока нет. Добавь первую выше.</div>';return;}
- notes.forEach(n=>{const card=document.createElement("article");card.className="note-card";const title=document.createElement("h3");title.textContent=n.title;const body=document.createElement("p");body.textContent=n.body;const date=document.createElement("small");date.textContent=new Date(n.created).toLocaleDateString("ru-RU");const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=()=>{notes=notes.filter(x=>x.id!==n.id);saveStore(scopedKey("schoolCalendarNotes"),notes);renderNotes();};card.append(title,body,date,del);host.append(card);});
+ notes.forEach(n=>{const card=document.createElement("article");card.className="note-card";const title=document.createElement("h3");title.textContent=n.title;const body=document.createElement("p");body.textContent=n.body;const date=document.createElement("small");date.textContent=new Date(n.created).toLocaleDateString("ru-RU");const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=()=>{notes=notes.filter(x=>x.id!==n.id);saveStore(scopedKey("schoolCalendarNotes"),notes);renderNotes();window.syncSchoolNotes?.(notes);};card.append(title,body,date,del);host.append(card);});
 }
+window.addEventListener("schoolhub:notes-synced",renderNotes);
 document.querySelector("#todayMode").onclick=()=>{selected=new Date();selected.setHours(0,0,0,0);monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);renderDays();renderCalendar();renderSelectedEvents();loadSchedule();activateTab("schedule");};
 document.querySelector("#addLessonOpen").onclick=()=>{const form=document.querySelector("#lessonForm");if(!form.hidden&&editingLessonId===null){form.hidden=true;return;}editingLessonId=null;form.reset();document.querySelector("#lessonDate").value=iso(selected);document.querySelector("#lessonMessage").textContent="";document.querySelector("#lessonForm button[type=submit]").textContent="Добавить в расписание";document.querySelector("#addLessonOpen").textContent="＋ Добавить урок";form.hidden=false;};
 function openLessonEditor(x){editingLessonId=x.id;document.querySelector("#lessonDate").value=x.lesson_date;document.querySelector("#lessonNumber").value=x.lesson_number;document.querySelector("#lessonSubject").value=x.subject;document.querySelector("#lessonRoom").value=x.room||"";document.querySelector("#lessonStart").value=x.start_time.slice(0,5);document.querySelector("#lessonEnd").value=x.end_time.slice(0,5);document.querySelector("#lessonMessage").textContent="Изменения сохранятся только в твоём расписании.";document.querySelector("#lessonForm button[type=submit]").textContent="Сохранить изменения";document.querySelector("#addLessonOpen").textContent="＋ Добавить другой урок";document.querySelector("#lessonForm").hidden=false;document.querySelector("#lessonForm").scrollIntoView({behavior:"smooth",block:"nearest"});}
