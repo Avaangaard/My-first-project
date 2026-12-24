@@ -178,3 +178,10 @@ body.compact-ui .lesson,body.compact-ui .event-card,body.compact-ui .note-card{p
 .extra-tabs-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .extra-tabs-nav .tab-btn{min-width:0;min-height:62px;justify-content:center;border:1px solid var(--line);background:rgba(255,255,255,.025);font-size:12px}
 .extra-tabs-nav .tab-btn.active{background:#302b48;border-color:#6759a5}
+
+.chat-message-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px}
+.chat-message-author{font-size:12px;font-weight:750;color:var(--text)}
+.chat-role-badge{display:inline-flex;align-items:center;padding:3px 8px;border-radius:999px;background:rgba(148,163,184,.13);border:1px solid rgba(148,163,184,.22);color:var(--muted);font-size:10px;font-weight:750;line-height:1.35}
+.chat-role-badge.creator{background:rgba(142,111,255,.18);border-color:rgba(157,133,255,.5);color:#c6b7ff}
+.chat-role-badge.admin{background:rgba(52,153,220,.15);border-color:rgba(65,164,230,.38);color:#8acbfa}
+.chat-message-date{display:block;margin-top:3px;color:var(--muted);font-size:10px}
