@@ -200,12 +200,67 @@ db.channel("my-schedule-live").on("postgres_changes",{event:"*",schema:"public",
 db.channel("calendar-live").on("postgres_changes",{event:"*",schema:"public",table:"schedule_events"},()=>loadCloudEvents()).subscribe();
 
 async function getProfile(user){const {data,error}=await db.from("user_profiles").select("*").eq("user_id",user.id).maybeSingle();if(error)throw error;return data;}
-async function enterApp(user,profile){currentUser=user;userProfile=profile;localEvents=readStore(scopedKey("schoolCalendarEvents"),[]);notes=readStore(scopedKey("schoolCalendarNotes"),[]);document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#appShell").hidden=false;document.querySelector("#accountLabel").textContent=user?(profile.display_name||user.email)+" · "+(profile.schedule_mode==="shared_10a"?"10А (просмотр)":profile.class_name):"Гостевой режим · 10А";const personal=!!user&&profile?.schedule_mode==="personal";document.querySelector("h1 span").textContent=personal?profile.class_name:"10А";document.title="Календарь · "+(personal?profile.class_name:"10А");document.querySelector("#addLessonOpen").hidden=!personal;document.querySelector(".bell-panel").hidden=personal;document.querySelector("#lessonForm").hidden=true;renderDays();await loadSchedule();await loadCloudEvents();renderNotes();}
+async function loadClassAccess(){
+ const panel=document.querySelector("#classAccessPanel");if(!currentUser){panel.hidden=true;return;}
+ panel.hidden=false;
+ const {data:membership,error}=await db.from("class_members").select("group_id,member_role").eq("user_id",currentUser.id).maybeSingle();
+ if(error){document.querySelector("#classRoleLabel").textContent="Проверка доступа не удалась";return;}
+ const owner=membership?.member_role==="owner";
+ const member=!!membership;
+ document.querySelector("#ownerClassArea").hidden=!owner;
+ document.querySelector("#joinClassArea").hidden=owner||member;
+ document.querySelector("#classRoleLabel").textContent=owner?"Владелец":member?"Участник":"Не в группе";
+ if(owner) await loadOwnerRequests();
+ if(member&&!owner) document.querySelector("#classRoleLabel").textContent="Участник 10А";
+}
+async function loadOwnerRequests(){
+ const host=document.querySelector("#classJoinRequests");
+ const {data,error}=await db.from("class_join_requests").select("id,display_name,created_at,status").eq("status","pending").order("created_at");
+ if(error){host.textContent="Не удалось загрузить заявки: "+error.message;return;}
+ host.innerHTML="";
+ if(!data?.length){host.innerHTML='<div class="empty">Новых заявок пока нет.</div>';return;}
+ data.forEach(item=>{
+  const card=document.createElement("article");card.className="request-card";
+  const name=document.createElement("strong");name.textContent=item.display_name||"Участник";
+  const date=document.createElement("small");date.textContent=new Date(item.created_at).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  const actions=document.createElement("div");actions.className="request-actions";
+  const approve=document.createElement("button");approve.className="primary-btn";approve.type="button";approve.textContent="Одобрить";
+  approve.onclick=()=>reviewJoinRequest(item.id,true,approve);
+  const reject=document.createElement("button");reject.className="ghost";reject.type="button";reject.textContent="Отклонить";
+  reject.onclick=()=>reviewJoinRequest(item.id,false,reject);
+  actions.append(approve,reject);card.append(name,date,actions);host.append(card);
+ });
+}
+async function reviewJoinRequest(id,approve,button){
+ button.disabled=true;
+ const {data,error}=await db.rpc("review_class_join_request",{p_request_id:id,p_approve:approve});
+ button.disabled=false;
+ if(error){document.querySelector("#ownerClassMessage").textContent="Ошибка: "+error.message;return;}
+ document.querySelector("#ownerClassMessage").textContent=approve?"Заявка одобрена. Участник получил доступ к расписанию 10А.":"Заявка отклонена.";
+ await loadOwnerRequests();
+}
+document.querySelector("#generateJoinCode").onclick=async()=>{
+ const button=document.querySelector("#generateJoinCode");button.disabled=true;button.textContent="Создаю…";
+ const {data,error}=await db.rpc("rotate_my_class_join_code");button.disabled=false;button.textContent="Создать новый код";
+ if(error){document.querySelector("#ownerClassMessage").textContent="Не удалось создать код: "+error.message;return;}
+ document.querySelector("#ownerJoinCode").textContent=data;
+ document.querySelector("#ownerClassMessage").textContent="Код создан. Передай его только тем, кого хочешь добавить.";
+};
+document.querySelector("#joinClassForm").onsubmit=async e=>{
+ e.preventDefault();const code=document.querySelector("#joinClassCode").value.trim(),msg=document.querySelector("#joinClassMessage");
+ msg.textContent="Отправляю заявку…";
+ const {data,error}=await db.rpc("request_to_join_class",{p_code:code});
+ if(error){msg.textContent=error.message;return;}
+ msg.textContent=data==="already_member"?"Ты уже состоишь в этой группе.":"Заявка отправлена. Дождись решения владельца.";
+ document.querySelector("#joinClassForm").reset();
+};
+
+async function enterApp(user,profile){currentUser=user;userProfile=profile;localEvents=readStore(scopedKey("schoolCalendarEvents"),[]);notes=readStore(scopedKey("schoolCalendarNotes"),[]);document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#appShell").hidden=false;document.querySelector("#accountLabel").textContent=user?(profile.display_name||user.email)+" · "+(profile.schedule_mode==="shared_10a"?"10А (просмотр)":profile.class_name):"Гостевой режим · 10А";const personal=!!user&&profile?.schedule_mode==="personal";document.querySelector("h1 span").textContent=personal?profile.class_name:"10А";document.title="Календарь · "+(personal?profile.class_name:"10А");document.querySelector("#addLessonOpen").hidden=!personal;document.querySelector(".bell-panel").hidden=personal;document.querySelector("#lessonForm").hidden=true;renderDays();await loadSchedule();await loadCloudEvents();renderNotes();await loadClassAccess();}
 function showSetup(user){currentUser=user;document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=false;document.querySelector("#appShell").hidden=true;document.querySelector("#profileName").value=user.user_metadata?.display_name||"";}
 async function authAction(mode){const email=document.querySelector("#authEmail").value.trim(),password=document.querySelector("#authPassword").value,msg=document.querySelector("#authMessage");if(!email||password.length<8){msg.textContent="Укажи почту и пароль не короче 8 символов.";return;}msg.textContent="Подождите…";const r=mode==="signup"?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});if(r.error){msg.textContent=r.error.message;return;}if(mode==="signup"&&!r.data.session){msg.textContent="Проверь почту и подтверди регистрацию, затем войди.";return;}const u=r.data.user;if(!u){msg.textContent="Не удалось получить аккаунт.";return;}try{const p=await getProfile(u);if(p)await enterApp(u,p);else showSetup(u);}catch(e){msg.textContent=e.message;}}
 document.querySelector("#signInBtn").onclick=()=>authAction("signin");document.querySelector("#signUpBtn").onclick=()=>authAction("signup");
 
-document.querySelector("#setupForm").onsubmit=async e=>{e.preventDefault();const p={user_id:currentUser.id,display_name:document.querySelector("#profileName").value.trim(),class_name:document.querySelector("#profileClass").value.trim(),schedule_mode:document.querySelector("#scheduleMode").value};const {data,error}=await db.from("user_profiles").upsert(p).select().single();if(error){document.querySelector("#setupMessage").textContent=error.message;return;}await enterApp(currentUser,data);};
+document.querySelector("#setupForm").onsubmit=async e=>{e.preventDefault();const p={user_id:currentUser.id,display_name:document.querySelector("#profileName").value.trim(),class_name:document.querySelector("#profileClass").value.trim(),schedule_mode:document.querySelector("#scheduleMode").value};const {data,error}=await db.from("user_profiles").upsert(p).select().single();if(error){document.querySelector("#setupMessage").textContent=error.message;return;}const code=document.querySelector("#setupJoinCode").value.trim();if(code){const joined=await db.rpc("request_to_join_class",{p_code:code});if(joined.error){document.querySelector("#setupMessage").textContent="Профиль сохранён, но заявку отправить не удалось: "+joined.error.message;await enterApp(currentUser,data);return;}document.querySelector("#setupMessage").textContent="Профиль создан. Заявка владельцу отправлена.";}await enterApp(currentUser,data);};
 document.querySelector("#accountButton").onclick=async()=>{if(currentUser){await db.auth.signOut();currentUser=null;userProfile=null;}document.querySelector("#appShell").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#authGate").hidden=false;};
 db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){currentUser=null;userProfile=null;}});
 async function boot(){const {data:{session}}=await db.auth.getSession();if(session?.user){try{const p=await getProfile(session.user);if(p)await enterApp(session.user,p);else showSetup(session.user);}catch(e){document.querySelector("#authMessage").textContent=e.message;}}}
