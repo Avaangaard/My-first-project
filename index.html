@@ -143,6 +143,36 @@
       <section class="panel"><div class="panel-head"><div><div class="eyebrow">ЛИЧНЫЕ НАСТРОЙКИ</div><h2>Мой профиль</h2></div></div><div id="profileSummary" class="profile-summary"></div><button id="openProfileFromTab" class="primary-btn" type="button">Настройки профиля</button></section>
     </section>
 
+    <section id="optimizationView" class="tab-view" hidden>
+      <section class="panel">
+        <div class="panel-head"><div><div class="eyebrow">СОСТОЯНИЕ ПРИЛОЖЕНИЯ</div><h2>Оптимизация</h2></div><span id="optimizationOverall" class="status-chip">Ожидание проверки</span></div>
+        <p class="auth-copy">Инструменты диагностики и обслуживания. Они не удаляют аккаунты, расписания, заметки или личные данные.</p>
+        <div class="optimization-actions">
+          <button id="appReloadButton" class="primary-btn" type="button">↻ Перезагрузить приложение</button>
+          <button id="appUpdateCheckButton" class="ghost" type="button">Проверить обновления</button>
+          <button id="appConnectionCheckButton" class="ghost" type="button">Проверить соединение</button>
+          <button id="appRefreshDataButton" class="ghost" type="button">Обновить данные</button>
+        </div>
+        <div id="optimizationStatus" class="auth-message" role="status" aria-live="polite">Проверки ещё не запускались.</div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><div><div class="eyebrow">ДИАГНОСТИКА</div><h2>Состояние компонентов</h2></div><button id="runDiagnosticsButton" class="ghost" type="button">Запустить проверку</button></div>
+        <div id="optimizationChecks" class="optimization-checks">
+          <div class="optimization-check"><span>Интернет-соединение</span><strong>Не проверено</strong></div>
+          <div class="optimization-check"><span>Авторизация</span><strong>Не проверено</strong></div>
+          <div class="optimization-check"><span>Локальное хранилище</span><strong>Не проверено</strong></div>
+          <div class="optimization-check"><span>Service Worker</span><strong>Не проверено</strong></div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="eyebrow">ОБСЛУЖИВАНИЕ</div><h2>Полезные инструменты</h2>
+        <div class="optimization-tools">
+          <article><strong>Обновить версию приложения</strong><p class="auth-copy">Запрашивает актуальную версию файлов у сервера, не очищая пользовательские данные.</p><button id="appApplyUpdateButton" class="ghost" type="button">Проверить и применить</button></article>
+          <article><strong>Информация о браузере</strong><p id="browserInfo" class="auth-copy">Определяется автоматически.</p></article>
+          <article><strong>Память приложения</strong><p id="storageInfo" class="auth-copy">Проверка доступного локального хранилища.</p><button id="storageCheckButton" class="ghost" type="button">Проверить хранилище</button></article>
+        </div>
+      </section>
+    </section>
     <section id="controlCenterView" class="tab-view" hidden>
       <section class="panel control-center-head"><div class="panel-head"><div><div class="eyebrow">ТОЛЬКО ДЛЯ СОЗДАТЕЛЯ</div><h2>Центр управления</h2></div><button id="controlCenterClose" class="ghost" type="button">Закрыть</button></div><p class="auth-copy">Общая панель управления пользователями, классами, ролями и объявлениями платформы.</p></section>
       <section class="panel"><div class="panel-head"><div><div class="eyebrow">СОСТОЯНИЕ ПЛАТФОРМЫ</div><h2>Статистика</h2></div><button id="controlCenterRefresh" class="ghost" type="button">↻ Обновить</button></div><div id="platformStats" class="platform-stats"><div class="empty">Загрузка статистики…</div></div></section>
