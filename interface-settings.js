@@ -9,6 +9,7 @@
     chat: "Чат класса",
     members: "Участники",
     notifications: "Уведомления",
+    holidays: "Праздники и каникулы",
     history: "История",
     management: "Управление",
     profile: "Мой профиль",
