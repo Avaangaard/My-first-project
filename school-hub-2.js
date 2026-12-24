@@ -4,7 +4,7 @@
   const db = () => window.schoolSupabaseClient;
   let user = null, grades = [], sessions = [], notes = [], timer = null, remaining = 25 * 60;
   let recorder = null, recordingStream = null, recordingParts = [];
-  let activeGroup = null, initialized = false, queue = [];
+  let activeGroup = null, initialized = false, timerControlsBound = false, queue = [];
   const key = name => "schoolHub20_" + user?.id + "_" + name;
   const read = (name, fallback) => { try { return JSON.parse(localStorage.getItem(key(name)) || "null") ?? fallback; } catch { return fallback; } };
   const write = (name, value) => { try { localStorage.setItem(key(name), JSON.stringify(value)); } catch {} };
@@ -37,6 +37,7 @@
     status("sh20SyncStatus",failed.length ? "Есть изменения без синхронизации. Повторим автоматически при подключении." : "Все изменения синхронизированы с облаком.");
   }
   async function loadLearningData() {
+    if(!user) return;
     grades=read("grades",[]); sessions=read("sessions",[]); queue=read("syncQueue",[]);
     if(navigator.onLine) {
       const [g,s]=await Promise.all([
@@ -56,6 +57,7 @@
     return [...map.values()];
   }
   async function syncNotesFromCloud() {
+    if(!user) return;
     const local=(()=>{try{return JSON.parse(localStorage.getItem(localNotesKey())||"[]");}catch{return [];}})();
     notes=Array.isArray(local)?local:[];
     if(!navigator.onLine) return;
@@ -69,6 +71,7 @@
     try{localStorage.setItem(localNotesKey(),JSON.stringify(notes));}catch{}
     const missing=localMapped.filter(n=>!cloudIds.has(n.id));
     if(missing.length) await db().from("personal_notes").upsert(missing.map(n=>({id:n.id,user_id:user.id,title:n.title,body:n.body,created_at:n.created_at,updated_at:new Date().toISOString()})),{onConflict:"id"});
+    window.setSchoolNotes?.(notes);
     window.dispatchEvent(new CustomEvent("schoolhub:notes-synced"));
   }
   window.syncSchoolNotes = async rows => {
@@ -155,10 +158,13 @@
     if(saved&&Number.isFinite(saved.remaining)){remaining=Math.max(0,Math.min(150*60,saved.remaining));}
     if(saved?.running&&Number.isFinite(saved.endsAt)) remaining=Math.max(0,Math.ceil((saved.endsAt-Date.now())/1000));
     drawTimer();
-    $("sh20TimerStart")?.addEventListener("click",startTimer);
-    $("sh20TimerPause")?.addEventListener("click",()=>{stopTimer();const s=read("timer",{mode:"focus"});write("timer",{remaining,mode:s.mode,running:false,endsAt:null});status("sh20TimerStatus","Таймер на паузе.");});
-    $("sh20TimerReset")?.addEventListener("click",()=>{stopTimer();setTimerMode("focus");});
-    $("sh20TimerBreak")?.addEventListener("click",()=>{stopTimer();setTimerMode("short");});
+    if(!timerControlsBound){
+      $("sh20TimerStart")?.addEventListener("click",startTimer);
+      $("sh20TimerPause")?.addEventListener("click",()=>{stopTimer();const s=read("timer",{mode:"focus"});write("timer",{remaining,mode:s.mode,running:false,endsAt:null});status("sh20TimerStatus","Таймер на паузе.");});
+      $("sh20TimerReset")?.addEventListener("click",()=>{stopTimer();setTimerMode("focus");});
+      $("sh20TimerBreak")?.addEventListener("click",()=>{stopTimer();setTimerMode("short");});
+      timerControlsBound=true;
+    }
     if(saved?.running&&remaining===0)completeSession();
     else if(saved?.running)startTimer();
   }
@@ -291,6 +297,19 @@
     $("sh20VoiceRecord")?.addEventListener("click",()=>recorder?.state==="recording"?recorder.stop():startVoice());
     try{activeGroup=await getGroupId();await loadPolls(activeGroup);}catch{}
     if(navigator.onLine)flushQueue();
+    db().auth.onAuthStateChange((_event,session)=>{
+      const nextUser=session?.user||null;
+      if(nextUser?.id===user?.id)return;
+      setTimeout(async()=>{
+        stopTimer(); user=nextUser; grades=[]; sessions=[]; notes=[]; queue=[]; activeGroup=null;
+        if(!user){renderGrades();renderStudyStats();renderAchievements();status("sh20SyncStatus","Войди в аккаунт, чтобы открыть личные функции School Hub 2.0.");return;}
+        await loadLearningData(); await syncNotesFromCloud(); applyAccessibility();
+        const saved=read("timer",null); remaining=saved&&Number.isFinite(saved.remaining)?saved.remaining:25*60;
+        if(saved?.running&&Number.isFinite(saved.endsAt))remaining=Math.max(0,Math.ceil((saved.endsAt-Date.now())/1000));
+        drawTimer(); if(saved?.running&&remaining===0)completeSession();else if(saved?.running)startTimer();
+        activeGroup=await getGroupId().catch(()=>null); if(activeGroup)await loadPolls(activeGroup);
+      },0);
+    });
   }
   window.initSchoolHub20=init;
   window.loadSchoolHubChatAttachments=loadAttachments;
