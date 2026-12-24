@@ -225,9 +225,26 @@ async function loadClassMembers(){
  members.forEach(m=>{const p=byId.get(m.user_id)||{};const card=document.createElement("article");card.className="member-row";const avatar=document.createElement("span");avatar.className="member-avatar";avatar.textContent=(p.display_name||"У").trim().slice(0,1).toUpperCase();const info=document.createElement("div");const name=document.createElement("strong");name.textContent=p.display_name||"Участник";const meta=document.createElement("small");meta.textContent=m.member_role==="owner"?"Владелец класса":"Участник";info.append(name,meta);card.append(avatar,info);host.append(card);});
  if(!members.length)host.innerHTML='<div class="empty">В классе пока нет участников.</div>';
 }
+async function loadCreatorChatOptions(){
+ const wrap=document.querySelector("#creatorChatPickerWrap"),picker=document.querySelector("#creatorChatPicker");
+ if(!wrap||!picker||currentUser?.id!=="74aceade-0c98-428a-a4b3-aeadc0dcd7d5")return false;
+ wrap.hidden=false;picker.disabled=true;picker.innerHTML='<option value="">Загружаю список классов…</option>';
+ const {data,error}=await db.rpc("admin_list_classes");
+ if(error){picker.innerHTML='<option value="">Не удалось загрузить классы</option>';document.querySelector("#chatMessages").textContent="Не удалось загрузить список чатов: "+error.message;return false;}
+ const groups=Array.isArray(data)?data:[];picker.innerHTML="";
+ if(!groups.length){picker.innerHTML='<option value="">Классов пока нет</option>';picker.disabled=true;activeClassGroupId=null;return false;}
+ groups.forEach(g=>{const o=document.createElement("option");o.value=String(g.id);o.textContent="Чат "+g.class_name;picker.append(o);});
+ const preferred=groups.some(g=>String(g.id)===String(activeClassGroupId))?String(activeClassGroupId):String(groups[0].id);
+ picker.value=preferred;activeClassGroupId=Number(preferred);picker.disabled=false;
+ const selected=groups.find(g=>String(g.id)===preferred);document.querySelector("#chatClassLabel").textContent=selected?.class_name||"Класс";
+ return true;
+}
+document.querySelector("#creatorChatPicker")?.addEventListener("change",async e=>{const id=Number(e.target.value);if(!Number.isFinite(id)||!id)return;activeClassGroupId=id;const opt=e.target.selectedOptions[0];document.querySelector("#chatClassLabel").textContent=opt?.textContent?.replace(/^Чат /,"")||"Класс";await loadClassChat();});
 async function loadClassChat(){
  const host=document.querySelector("#chatMessages");if(!host)return;
- if(!currentUser||!activeClassGroupId){host.innerHTML='<div class="empty">Войди и вступи в класс, чтобы пользоваться чатом.</div>';return;}
+ const creator=currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0d7d5";
+ if(creator){const ok=await loadCreatorChatOptions();if(!ok)return;}
+ if(!currentUser||(!activeClassGroupId&&currentUser.id!=="74aceade-0c98-428a-a4b3-aeadc0d7d5")){host.innerHTML='<div class="empty">Войди и вступи в класс, чтобы пользоваться чатом.</div>';return;}
  host.innerHTML='<div class="empty">Загружаю сообщения…</div>';
  const {data,error}=await db.from("class_messages").select("id,sender_id,body,created_at").eq("group_id",activeClassGroupId).order("created_at",{ascending:true}).limit(100);
  if(error){host.textContent="Не удалось загрузить чат: "+error.message;return;}
