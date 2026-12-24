@@ -98,10 +98,17 @@ function restoreOwnerInvite(){
 }
 function tick(){const d=new Date();document.querySelector("#clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});document.querySelector("#today").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});renderNextLesson();}
 function activateTab(name){
+ const all=["calendar","schedule","notes","chat","members","notifications","holidays","management","profile"];
  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
- ["calendar","schedule","notes"].forEach(t=>document.querySelector("#"+t+"View").hidden=t!==name);
+ all.forEach(t=>{const view=document.querySelector("#"+t+"View");if(view)view.hidden=t!==name;});
  if(name==="calendar"){renderCalendar();renderSelectedEvents();}
  if(name==="notes")renderNotes();
+ if(name==="chat")loadClassChat();
+ if(name==="members")loadClassMembers();
+ if(name==="notifications")loadClassNotifications();
+ if(name==="holidays")renderHolidays();
+ if(name==="profile")renderProfileSummary();
+ if(name==="management"){const p=document.querySelector("#classAccessPanel");if(p)p.hidden=false;}
 }
 document.querySelectorAll(".tab-btn").forEach(b=>b.addEventListener("click",()=>activateTab(b.dataset.tab)));
 const extraTabsToggle=document.querySelector("#extraTabsToggle");
@@ -111,6 +118,73 @@ function setExtraTabsExpanded(expanded){extraTabsPanel.hidden=!expanded;extraTab
 extraTabsToggle.addEventListener("click",()=>setExtraTabsExpanded(extraTabsPanel.hidden));
 setExtraTabsExpanded(localStorage.getItem("extraTabsExpanded")==="1");
 function registerExtraTab(button){const nav=document.querySelector("#extraTabsNav");nav.append(button);extraTabsEmpty.hidden=nav.children.length>0;}
+let activeClassGroupId=null, classChatChannel=null;
+const extraTabDefs=[
+ ["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"],
+ ["holidays","✦","Праздники"],["management","⚙","Управление"],["profile","◉","Мой профиль"]
+];
+function setupExtraTabs(){
+ const nav=document.querySelector("#extraTabsNav");nav.innerHTML="";
+ extraTabDefs.forEach(([key,icon,label])=>{const b=document.createElement("button");b.type="button";b.className="tab-btn";b.dataset.tab=key;b.innerHTML="<span>"+icon+"</span>"+label;b.addEventListener("click",()=>activateTab(key));registerExtraTab(b);});
+ document.querySelector("#classAccessPanel")?.setAttribute("data-management-panel","true");
+ const manage=document.querySelector("#managementView");const access=document.querySelector("#classAccessPanel");
+ if(manage&&access&&!manage.contains(access))manage.append(access);
+ document.querySelector("#openClassManagement")?.addEventListener("click",()=>{const p=document.querySelector("#classAccessPanel");if(p){p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"start"});}});
+ document.querySelector("#openProfileFromTab")?.addEventListener("click",()=>document.querySelector("#profileOpen").click());
+ document.querySelector("#refreshClassNotifications")?.addEventListener("click",loadClassNotifications);
+}
+function setExtraStatus(id,msg){const el=document.querySelector("#"+id);if(el)el.textContent=msg;}
+function renderProfileSummary(){
+ const host=document.querySelector("#profileSummary");if(!host)return;host.innerHTML="";
+ const rows=[["Имя",userProfile?.display_name||"Не указано"],["Класс",userProfile?.class_name||"Не указан"],["Почта",currentUser?.email||"Гостевой режим"]];
+ rows.forEach(([k,v])=>{const d=document.createElement("div");d.className="profile-summary-row";const a=document.createElement("span");a.textContent=k;const b=document.createElement("strong");b.textContent=v;d.append(a,b);host.append(d);});
+}
+function renderHolidays(){
+ const host=document.querySelector("#holidaysList"),breakHost=document.querySelector("#schoolBreaksList");if(!host||!breakHost)return;
+ host.innerHTML="";const year=new Date().getFullYear();
+ const all=[];
+ Object.entries(fixedHolidays).forEach(([md,title])=>all.push({date:year+"-"+md,title,type:"Праздник"}));
+ Object.entries(memorialDates).forEach(([md,title])=>all.push({date:year+"-"+md,title,type:"Памятная дата"}));
+ Object.entries(transferDays2027).forEach(([md,title])=>all.push({date:"2027-"+md,title,type:"Перенос"}));
+ all.sort((a,b)=>a.date.localeCompare(b.date));
+ all.forEach(x=>{const d=document.createElement("article");d.className="holiday-row";const date=document.createElement("time");date.textContent=new Date(x.date+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});const body=document.createElement("div");const title=document.createElement("strong");title.textContent=x.title;const tag=document.createElement("small");tag.textContent=x.type;body.append(title,tag);d.append(date,body);host.append(d);});
+ breakHost.innerHTML="";schoolBreaks.forEach(x=>{const d=document.createElement("article");d.className="holiday-row";const date=document.createElement("time");date.textContent=new Date(x.start+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"short"})+" — "+new Date(x.end+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"short",year:"numeric"});const body=document.createElement("div");const title=document.createElement("strong");title.textContent=x.title;body.append(title);d.append(date,body);breakHost.append(d);});
+}
+async function loadClassMembers(){
+ const host=document.querySelector("#classMembersList");if(!host)return;host.innerHTML='<div class="empty">Загрузка участников…</div>';
+ if(!currentUser||!activeClassGroupId){host.innerHTML='<div class="empty">Сначала войди в аккаунт и вступи в класс.</div>';return;}
+ const {data:members,error}=await db.from("class_members").select("user_id,member_role,joined_at").eq("group_id",activeClassGroupId).order("joined_at");
+ if(error){host.textContent="Не удалось загрузить участников: "+error.message;return;}
+ const ids=(members||[]).map(x=>x.user_id);let profiles=[];
+ if(ids.length){const p=await db.from("user_profiles").select("user_id,display_name,class_name").in("user_id",ids);if(p.error){host.textContent="Не удалось загрузить профили участников: "+p.error.message;return;}profiles=p.data||[];}
+ const byId=new Map(profiles.map(x=>[x.user_id,x]));host.innerHTML="";document.querySelector("#memberCount").textContent=String(members.length);
+ members.forEach(m=>{const p=byId.get(m.user_id)||{};const card=document.createElement("article");card.className="member-row";const avatar=document.createElement("span");avatar.className="member-avatar";avatar.textContent=(p.display_name||"У").trim().slice(0,1).toUpperCase();const info=document.createElement("div");const name=document.createElement("strong");name.textContent=p.display_name||"Участник";const meta=document.createElement("small");meta.textContent=m.member_role==="owner"?"Владелец класса":"Участник";info.append(name,meta);card.append(avatar,info);host.append(card);});
+ if(!members.length)host.innerHTML='<div class="empty">В классе пока нет участников.</div>';
+}
+async function loadClassChat(){
+ const host=document.querySelector("#chatMessages");if(!host)return;
+ if(!currentUser||!activeClassGroupId){host.innerHTML='<div class="empty">Войди и вступи в класс, чтобы пользоваться чатом.</div>';return;}
+ host.innerHTML='<div class="empty">Загружаю сообщения…</div>';
+ const {data,error}=await db.from("class_messages").select("id,sender_id,body,created_at").eq("group_id",activeClassGroupId).order("created_at",{ascending:true}).limit(100);
+ if(error){host.textContent="Не удалось загрузить чат: "+error.message;return;}
+ renderClassMessages(data||[]);
+ if(classChatChannel)db.removeChannel(classChatChannel);
+ classChatChannel=db.channel("class-chat-"+activeClassGroupId).on("postgres_changes",{event:"*",schema:"public",table:"class_messages",filter:"group_id=eq."+activeClassGroupId},()=>loadClassChat()).subscribe();
+}
+function renderClassMessages(rows){
+ const host=document.querySelector("#chatMessages");if(!host)return;host.innerHTML="";
+ if(!rows.length){host.innerHTML='<div class="empty">Сообщений пока нет. Начни разговор!</div>';return;}
+ rows.forEach(m=>{const card=document.createElement("article");card.className="chat-message"+(m.sender_id===currentUser?.id?" own":"");const body=document.createElement("p");body.textContent=m.body;const meta=document.createElement("small");meta.textContent=(m.sender_id===currentUser?.id?"Ты":"Участник")+" · "+new Date(m.created_at).toLocaleString("ru-RU",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});card.append(body,meta);host.append(card);});host.scrollTop=host.scrollHeight;
+}
+document.querySelector("#chatForm")?.addEventListener("submit",async e=>{e.preventDefault();const field=document.querySelector("#chatMessageInput"),body=field.value.trim();if(!body||!currentUser||!activeClassGroupId)return;const button=e.submitter;button.disabled=true;const {error}=await db.from("class_messages").insert({group_id:activeClassGroupId,sender_id:currentUser.id,body});button.disabled=false;if(error){setExtraStatus("chatStatus","Не удалось отправить сообщение: "+error.message);return;}field.value="";setExtraStatus("chatStatus","Сообщение отправлено.");await loadClassChat();});
+async function loadClassNotifications(){
+ const host=document.querySelector("#classNotificationsList");if(!host)return;if(!currentUser){host.innerHTML='<div class="empty">Войди в аккаунт, чтобы видеть уведомления.</div>';return;}
+ const {data,error}=await db.from("class_notifications").select("id,title,body,notification_type,created_at,read_at").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(80);
+ if(error){host.textContent="Не удалось загрузить уведомления: "+error.message;return;}host.innerHTML="";
+ if(!data?.length){host.innerHTML='<div class="empty">Новых уведомлений пока нет.</div>';return;}
+ data.forEach(n=>{const card=document.createElement("article");card.className="notification-row"+(n.read_at?" read":"");const title=document.createElement("strong");title.textContent=n.title;const body=document.createElement("p");body.textContent=n.body;const date=document.createElement("small");date.textContent=new Date(n.created_at).toLocaleString("ru-RU");card.append(title,body,date);if(!n.read_at){const btn=document.createElement("button");btn.className="ghost";btn.textContent="Прочитано";btn.onclick=async()=>{const {error}=await db.from("class_notifications").update({read_at:new Date().toISOString()}).eq("id",n.id);if(error){setExtraStatus("chatStatus",error.message);return;}loadClassNotifications();};card.append(btn);}host.append(card);});
+}
+
 function renderDays(){
  const base=new Date(selected);base.setDate(base.getDate()-((base.getDay()+6)%7));
  const host=document.querySelector("#days");host.innerHTML="";
@@ -365,7 +439,7 @@ db.channel("calendar-live").on("postgres_changes",{event:"*",schema:"public",tab
 async function getProfile(user){const {data,error}=await db.from("user_profiles").select("*").eq("user_id",user.id).maybeSingle();if(error)throw error;return data;}
 async function loadClassAccess(){
  const panel=document.querySelector("#classAccessPanel");
- if(!currentUser||!navigator.onLine){panel.hidden=true;return;}
+ if(!currentUser||!navigator.onLine){panel.hidden=true;activeClassGroupId=null;return;}
  panel.hidden=false;
  const {data:isAdmin,error:adminError}=await db.rpc("is_app_admin");
  if(adminError){document.querySelector("#classRoleLabel").textContent="Проверка прав не удалась";return;}
@@ -374,10 +448,10 @@ async function loadClassAccess(){
  document.querySelector("#joinClassArea").hidden=isAdmin;
  document.querySelector("#classRoleLabel").textContent=isAdmin?"Главный администратор":"Участник";
  document.querySelector("#classAccessPanel .panel-head h2").textContent=isAdmin?"Управление приложением":"Класс "+(userProfile?.class_name||"");
- if(isAdmin){await loadAdminClasses();return;}
+ if(isAdmin){const {data:adminMembership}=await db.from("class_members").select("group_id,member_role").eq("user_id",currentUser.id).maybeSingle();activeClassGroupId=adminMembership?.group_id||null;await loadAdminClasses();return;}
  const {data:membership,error}=await db.from("class_members").select("group_id,member_role").eq("user_id",currentUser.id).maybeSingle();
  if(error){document.querySelector("#classRoleLabel").textContent="Проверка доступа не удалась";return;}
- if(membership)document.querySelector("#classRoleLabel").textContent="Участник "+(userProfile?.class_name||"");
+ if(membership){activeClassGroupId=membership.group_id;document.querySelector("#classRoleLabel").textContent="Участник "+(userProfile?.class_name||"");document.querySelector("#chatClassLabel").textContent=userProfile?.class_name||"Класс";}else{activeClassGroupId=null;}
 } 
 async function loadAdminClasses(){
  const host=document.querySelector("#adminClassList");
@@ -536,7 +610,7 @@ document.querySelector("#joinClassForm").onsubmit=async e=>{
 };
 
 async function ensurePersonalSchedule(profile){if(!currentUser||profile?.schedule_mode!=="personal"||profile.class_name?.trim()!=="10А"||profile.schedule_template_copied_at)return profile;const existing=await db.from("user_schedule_entries").select("id").limit(1);if(existing.error)throw existing.error;if(existing.data?.length){const marked=await db.from("user_profiles").update({schedule_template_copied_at:new Date().toISOString()}).eq("user_id",currentUser.id).select().single();if(marked.error)throw marked.error;return marked.data;}const source=await db.from("schedule_entries").select("lesson_date,lesson_number,subject,room,start_time,end_time,status,note").eq("class_name","10А").order("lesson_date").order("lesson_number");if(source.error)throw source.error;if(!source.data?.length)throw new Error("Общий шаблон расписания 10А пока пуст.");const copied=await db.from("user_schedule_entries").insert(source.data);if(copied.error)throw copied.error;const marked=await db.from("user_profiles").update({schedule_template_copied_at:new Date().toISOString()}).eq("user_id",currentUser.id).select().single();if(marked.error)throw marked.error;return marked.data;}
-async function enterApp(user,profile){currentUser=user;if(user&&profile)saveStore("profileCache_"+user.id,profile);try{profile=await ensurePersonalSchedule(profile);}catch(error){console.error(error);document.querySelector("#setupMessage").textContent="Не удалось подготовить личную копию расписания: "+error.message;}userProfile=profile;localEvents=readStore(scopedKey("schoolCalendarEvents"),[]);notes=readStore(scopedKey("schoolCalendarNotes"),[]);document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#appShell").hidden=false;document.querySelector("#accountLabel").textContent=user?(profile.display_name||user.email)+" · "+(profile.class_name==="10А"?"10А · личная версия":profile.class_name):"Гостевой режим · 10А";document.querySelector("#profileOpen").textContent="⚙ "+(user?(profile.display_name||"Профиль"):"Гость");const personal=!!user&&profile?.schedule_mode==="personal";document.querySelector("h1 span").textContent=personal?profile.class_name:"10А";document.title="Календарь · "+(personal?profile.class_name:"10А");document.querySelector("#addLessonOpen").hidden=!personal;document.querySelector(".bell-panel").hidden=personal;document.querySelector("#lessonForm").hidden=true;renderDays();updateOfflineUi();await loadSchedule();await loadCloudEvents();renderNotes();await loadClassAccess();}
+async function enterApp(user,profile){currentUser=user;if(user&&profile)saveStore("profileCache_"+user.id,profile);try{profile=await ensurePersonalSchedule(profile);}catch(error){console.error(error);document.querySelector("#setupMessage").textContent="Не удалось подготовить личную копию расписания: "+error.message;}userProfile=profile;localEvents=readStore(scopedKey("schoolCalendarEvents"),[]);notes=readStore(scopedKey("schoolCalendarNotes"),[]);document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#appShell").hidden=false;document.querySelector("#accountLabel").textContent=user?(profile.display_name||user.email)+" · "+(profile.class_name==="10А"?"10А · личная версия":profile.class_name):"Гостевой режим · 10А";document.querySelector("#profileOpen").textContent="⚙ "+(user?(profile.display_name||"Профиль"):"Гость");const personal=!!user&&profile?.schedule_mode==="personal";document.querySelector("h1 span").textContent=personal?profile.class_name:"10А";document.title="Календарь · "+(personal?profile.class_name:"10А");document.querySelector("#addLessonOpen").hidden=!personal;document.querySelector(".bell-panel").hidden=personal;document.querySelector("#lessonForm").hidden=true;renderDays();updateOfflineUi();await loadSchedule();await loadCloudEvents();renderNotes();await loadClassAccess();setupExtraTabs();}
 function showSetup(user){currentUser=user;document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=false;document.querySelector("#appShell").hidden=true;document.querySelector("#profileName").value=user.user_metadata?.display_name||"";}
 async function authAction(mode){const email=document.querySelector("#authEmail").value.trim(),password=document.querySelector("#authPassword").value,msg=document.querySelector("#authMessage");if(!email||password.length<8){msg.textContent="Укажи почту и пароль не короче 8 символов.";return;}msg.textContent="Подождите…";const r=mode==="signup"?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});if(r.error){msg.textContent=r.error.message;return;}if(mode==="signup"&&!r.data.session){msg.textContent="Проверь почту и подтверди регистрацию, затем войди.";return;}const u=r.data.user;if(!u){msg.textContent="Не удалось получить аккаунт.";return;}try{const p=await getProfile(u);if(p)await enterApp(u,p);else showSetup(u);}catch(e){msg.textContent=e.message;}}
 document.querySelector("#signInBtn").onclick=()=>authAction("signin");document.querySelector("#signUpBtn").onclick=()=>authAction("signup");
@@ -560,12 +634,12 @@ function openProfileSettings(){const panel=document.querySelector("#profileSetti
 function closeProfileSettings(){document.querySelector("#profileSettings").hidden=true;}
 document.querySelector("#profileOpen").onclick=openProfileSettings;document.querySelector("#accountButton").onclick=openProfileSettings;document.querySelector("#profileClose").onclick=closeProfileSettings;
 document.querySelector("#profileSettings").addEventListener("click",e=>{if(e.target.id==="profileSettings")closeProfileSettings();});
-document.querySelector("#profileSettingsForm").onsubmit=async e=>{e.preventDefault();const msg=document.querySelector("#profileSettingsMessage");if(!currentUser||!navigator.onLine){msg.textContent="Для сохранения профиля подключись к интернету.";return;}const display_name=document.querySelector("#settingsDisplayName").value.trim();if(!display_name){msg.textContent="Укажи имя или ник.";return;}const button=document.querySelector("#saveProfileSettings");button.disabled=true;msg.textContent="Сохраняю…";const {data,error}=await db.from("user_profiles").update({display_name}).eq("user_id",currentUser.id).select().single();button.disabled=false;if(error){msg.textContent="Не удалось сохранить: "+error.message;return;}userProfile=data;saveStore("profileCache_"+currentUser.id,data);applyTheme(document.querySelector("#settingsTheme").value);document.querySelector("#accountLabel").textContent=(data.display_name||currentUser.email)+" · "+data.class_name;document.querySelector("#profileOpen").textContent="⚙ "+(data.display_name||"Профиль");msg.textContent="Профиль сохранён.";};
+document.querySelector("#profileSettingsForm").onsubmit=async e=>{e.preventDefault();const msg=document.querySelector("#profileSettingsMessage");if(!currentUser||!navigator.onLine){msg.textContent="Для сохранения профиля подключись к интернету.";return;}const display_name=document.querySelector("#settingsDisplayName").value.trim();if(!display_name){msg.textContent="Укажи имя или ник.";return;}const button=document.querySelector("#saveProfileSettings");button.disabled=true;msg.textContent="Сохраняю…";const {data,error}=await db.from("user_profiles").update({display_name}).eq("user_id",currentUser.id).select().single();button.disabled=false;if(error){msg.textContent="Не удалось сохранить: "+error.message;return;}userProfile=data;saveStore("profileCache_"+currentUser.id,data);applyTheme(document.querySelector("#settingsTheme").value);document.querySelector("#accountLabel").textContent=(data.display_name||currentUser.email)+" · "+data.class_name;document.querySelector("#profileOpen").textContent="⚙ "+(data.display_name||"Профиль");renderProfileSummary();msg.textContent="Профиль сохранён.";};
 document.querySelector("#copyAppLink").onclick=async()=>{const field=document.querySelector("#appShareLink");try{await navigator.clipboard.writeText(field.value);document.querySelector("#profileSettingsMessage").textContent="Ссылка на приложение скопирована.";}catch{field.focus();field.select();document.querySelector("#profileSettingsMessage").textContent="Скопируй выделенную ссылку вручную.";}};
 document.querySelector("#settingsReload").onclick=async()=>{const button=document.querySelector("#settingsReload");button.disabled=true;button.textContent="Проверяю обновления…";try{if("serviceWorker"in navigator){const registration=await navigator.serviceWorker.getRegistration("./");if(registration){await registration.update();if(registration.waiting)registration.waiting.postMessage({type:"SKIP_WAITING"});}}}catch(error){console.warn(error);}window.location.reload();};
 document.querySelector("#settingsSignOut").onclick=async()=>{if(currentUser)await db.auth.signOut();currentUser=null;userProfile=null;closeProfileSettings();document.querySelector("#appShell").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#authGate").hidden=false;};
 db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){currentUser=null;userProfile=null;}});
 async function boot(){const {data:{session}}=await db.auth.getSession();if(session?.user){try{const p=await getProfile(session.user);if(p)await enterApp(session.user,p);else showSetup(session.user);}catch(e){const cached=readStore("profileCache_"+session.user.id,null);if(cached)await enterApp(session.user,cached);else document.querySelector("#authMessage").textContent="Нет соединения. Для первого входа на этом устройстве нужен интернет.";}}}
 
-tick();setInterval(tick,1000);setInterval(renderLessons,30000);window.addEventListener("online",()=>{updateOfflineUi();if(!document.querySelector("#appShell").hidden){loadSchedule();loadCloudEvents();loadClassAccess();}});window.addEventListener("offline",()=>{updateOfflineUi();loadSchedule();loadCloudEvents();});renderDays();renderBells();renderCalendar();renderSelectedEvents();renderNotes();scheduleSmartNotifications();boot();
+tick();setInterval(tick,1000);setInterval(renderLessons,30000);window.addEventListener("online",()=>{updateOfflineUi();if(!document.querySelector("#appShell").hidden){loadSchedule();loadCloudEvents();loadClassAccess();}});window.addEventListener("offline",()=>{updateOfflineUi();loadSchedule();loadCloudEvents();});renderDays();renderBells();renderCalendar();renderSelectedEvents();renderNotes();setupExtraTabs();scheduleSmartNotifications();boot();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>scheduleNotifications()).catch(console.warn));
