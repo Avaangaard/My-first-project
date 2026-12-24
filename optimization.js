@@ -101,7 +101,7 @@
     }
   }
   function refreshData() {
-    ["refresh","refreshClassNotifications","refreshHistory"].forEach(id=>$(id)?.click());
+    ["refresh","refreshClassNotifications","refreshHistoryExtra","refreshHistory"].forEach(id=>$(id)?.click());
     setStatus("Отправлены команды обновления доступных разделов. Некоторые данные обновляются только при открытии соответствующей вкладки.");
   }
   function init() {
