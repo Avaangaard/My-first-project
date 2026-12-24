@@ -217,14 +217,14 @@ function mondayOf(value){
  const d=new Date(value+"T12:00:00");d.setDate(d.getDate()-((d.getDay()+6)%7));return d;
 }
 function parseRecognizedSchedule(raw){
- const rows=[],lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const rows=[],lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const days={"пн":0,"понедельник":0,"вт":1,"вторник":1,"ср":2,"среда":2,"чт":3,"четверг":3,"пт":4,"пятница":4,"сб":5,"суббота":5,"вс":6,"воскресенье":6};
  for(const line of lines){
-  const m=line.match(/^(Пн|Понедельник|Вт|Вторник|Ср|Среда|Чт|Четверг|Пт|Пятница|Сб|Суббота|Вс|Воскресенье)\\s+(\\d{1,2})\\s+(.+?)\\s+(\\d{1,2}:\\d{2})\\s*[-–—]\\s*(\\d{1,2}:\\d{2})(?:\\s+(?:каб\\.?\\s*)?([A-Za-zА-Яа-яЁё0-9-]+))?$/i);
+  const m=line.match(/^(Пн|Понедельник|Вт|Вторник|Ср|Среда|Чт|Четверг|Пт|Пятница|Сб|Суббота|Вс|Воскресенье)\s+(\d{1,2})\s+(.+?)\s+(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})(?:\s+(?:каб\.?\s*)?([A-Za-zА-Яа-яЁё0-9-]+))?$/i);
   if(!m)continue;
   const weekday=days[m[1].toLowerCase()],start=m[4],end=m[5];
   if(weekday===undefined)continue;
-  const subject=m[3].replace(/\\s+/g," ").trim();
+  const subject=m[3].replace(/\s+/g," ").trim();
   if(!subject)continue;
   rows.push({weekday,lesson_number:Number(m[2]),subject,start_time:start,end_time:end,room:m[6]||null});
  }
