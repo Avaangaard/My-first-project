@@ -98,7 +98,7 @@ function restoreOwnerInvite(){
 }
 function tick(){const d=new Date();document.querySelector("#clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});document.querySelector("#today").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});renderNextLesson();}
 function activateTab(name){
- const all=["calendar","schedule","notes","chat","members","notifications","holidays","management","profile"];
+ const all=["calendar","schedule","notes","chat","members","notifications","holidays","history","management","profile"];
  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
  all.forEach(t=>{const view=document.querySelector("#"+t+"View");if(view)view.hidden=t!==name;});
  if(name==="calendar"){renderCalendar();renderSelectedEvents();}
@@ -107,6 +107,7 @@ function activateTab(name){
  if(name==="members")loadClassMembers();
  if(name==="notifications")loadClassNotifications();
  if(name==="holidays")renderHolidays();
+ if(name==="history")loadHistoryExtra();
  if(name==="profile")renderProfileSummary();
  if(name==="management"){const p=document.querySelector("#classAccessPanel");if(p)p.hidden=false;}
 }
@@ -121,7 +122,7 @@ function registerExtraTab(button){const nav=document.querySelector("#extraTabsNa
 let activeClassGroupId=null, classChatChannel=null;
 const extraTabDefs=[
  ["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"],
- ["holidays","✦","Праздники"],["management","⚙","Управление"],["profile","◉","Мой профиль"]
+ ["holidays","✦","Праздники"],["history","↺","История"],["management","⚙","Управление"],["profile","◉","Мой профиль"]
 ];
 function setupExtraTabs(){
  const nav=document.querySelector("#extraTabsNav");nav.innerHTML="";
@@ -129,9 +130,21 @@ function setupExtraTabs(){
  document.querySelector("#classAccessPanel")?.setAttribute("data-management-panel","true");
  const manage=document.querySelector("#managementView");const access=document.querySelector("#classAccessPanel");
  if(manage&&access&&!manage.contains(access))manage.append(access);
+ const history=document.querySelector("#historyView");const journal=document.querySelector("#refreshHistory")?.closest(".panel");
+ if(history&&journal&&!history.contains(journal)){journal.querySelector("#historyList").id="historyListExtra";history.querySelector(".panel").replaceWith(journal);journal.querySelector("#refreshHistory").id="refreshHistoryExtra";}
+ document.querySelector("#refreshHistoryExtra")?.addEventListener("click",loadHistoryExtra);
  document.querySelector("#openClassManagement")?.addEventListener("click",()=>{const p=document.querySelector("#classAccessPanel");if(p){p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"start"});}});
  document.querySelector("#openProfileFromTab")?.addEventListener("click",()=>document.querySelector("#profileOpen").click());
  document.querySelector("#refreshClassNotifications")?.addEventListener("click",loadClassNotifications);
+}
+async function loadHistoryExtra(){
+ const host=document.querySelector("#historyListExtra");if(!host)return;
+ if(!currentUser){host.textContent="Войди в аккаунт, чтобы видеть личную историю.";return;}
+ const {data,error}=await db.from("user_activity_history").select("id,source_table,record_id,operation,old_data,new_data,changed_at").order("changed_at",{ascending:false}).limit(80);
+ if(error){host.textContent="Не удалось загрузить историю: "+error.message;return;}
+ host.innerHTML="";
+ if(!data?.length){host.innerHTML='<div class="empty">Изменений пока нет.</div>';return;}
+ data.forEach(item=>{const card=document.createElement("article");card.className="history-item";const head=document.createElement("div");head.className="history-head";const title=document.createElement("strong");title.textContent=(item.source_table==="user_schedule_entries"?"Урок · ":"Событие · ")+({INSERT:"Добавлено",UPDATE:"Изменено",DELETE:"Удалено"}[item.operation]||item.operation);const time=document.createElement("time");time.textContent=new Date(item.changed_at).toLocaleString("ru-RU");head.append(title,time);const payload=item.new_data||item.old_data||{};const detail=document.createElement("p");detail.textContent=item.source_table==="user_schedule_entries"?[payload.lesson_date,payload.subject,payload.start_time?.slice(0,5),payload.end_time?.slice(0,5)].filter(Boolean).join(" · "):[payload.event_date,payload.title].filter(Boolean).join(" · ");card.append(head,detail);host.append(card);});
 }
 function setExtraStatus(id,msg){const el=document.querySelector("#"+id);if(el)el.textContent=msg;}
 function renderProfileSummary(){
