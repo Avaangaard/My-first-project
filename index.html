@@ -11,6 +11,7 @@
   <main class="shell">
     <header><div><div class="eyebrow">SCHOOL SCHEDULE</div><h1>Календарь <span>10А</span></h1></div><div class="live"><i></i> Облако</div></header>
     <section class="clock-card"><div><div id="today" class="muted">Загрузка даты…</div><div id="clock" class="clock">--:--</div></div><div class="cloud-state" id="cloudState">Подключение…</div></section>
+    <section class="next-card" id="nextLessonCard"><div class="next-top"><span class="eyebrow">БЛИЖАЙШИЙ УРОК</span><button id="todayMode" class="ghost">Сегодня</button></div><div id="nextLessonName" class="next-name">Загружаю расписание…</div><div id="nextLessonMeta" class="next-meta">Проверяю ближайший урок</div><div id="nextLessonCountdown" class="next-countdown">--:--:--</div></section>
     <nav class="main-tabs" aria-label="Разделы приложения">
       <button class="tab-btn active" data-tab="calendar"><span>▦</span>Календарь</button>
       <button class="tab-btn" data-tab="schedule"><span>▤</span>Расписание</button>
@@ -41,6 +42,7 @@
       <section class="panel">
         <div class="panel-head"><div><div class="eyebrow">ПЛАН НА ДЕНЬ</div><h2 id="dayTitle">Сегодня</h2></div><div class="panel-actions"><button id="refresh" class="ghost">↻ Обновить</button><button id="reloadApp" class="ghost">⟳ Перезагрузить</button></div></div>
         <div id="lessons" class="lessons"><div class="empty">Загружаю расписание…</div></div>
+        <section class="stats-box"><div class="eyebrow">НЕДЕЛЬНАЯ СТАТИСТИКА</div><div id="weekStats" class="week-stats">Загружаю…</div></section>
       </section>
       <section class="panel bell-panel"><div class="panel-head"><div><div class="eyebrow">ПЕРВАЯ СМЕНА</div><h2>Звонки</h2></div></div><div id="bells" class="bells"></div></section>
     </section>
