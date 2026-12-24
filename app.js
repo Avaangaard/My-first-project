@@ -112,7 +112,7 @@ function restoreOwnerInvite(){
 function tick(){const d=new Date();document.querySelector("#clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});document.querySelector("#today").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});renderNextLesson();}
 function activateTab(name){
  if(!["calendar","schedule","notes"].includes(name))setExtraTabsExpanded(false);
- const all=["calendar","schedule","notes","chat","members","notifications","holidays","history","management","profile","controlCenter"];
+ const all=["calendar","schedule","notes","chat","members","notifications","holidays","history","management","profile","optimization","controlCenter"];
  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
  all.forEach(t=>{const view=document.querySelector("#"+t+"View");if(view)view.hidden=t!==name;});
  if(name==="calendar"){renderCalendar();renderSelectedEvents();}
@@ -137,7 +137,7 @@ function registerExtraTab(button){const nav=document.querySelector("#extraTabsNa
 let activeClassGroupId=null, classChatChannel=null;
 const extraTabDefs=[
  ["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"],
- ["history","↺","История"],["management","⚙","Управление"],["profile","◉","Мой профиль"]
+ ["history","↺","История"],["management","⚙","Управление"],["profile","◉","Мой профиль"],["optimization","⌁","Оптимизация"]
 ];
 function setupExtraTabs(){
  const nav=document.querySelector("#extraTabsNav");nav.innerHTML="";
