@@ -358,9 +358,10 @@ async function loadClassAccess(){
  const member=!!membership;
  document.querySelector("#ownerClassArea").hidden=!owner;
  document.querySelector("#joinClassArea").hidden=owner||member;
- document.querySelector("#classRoleLabel").textContent=owner?"Владелец":member?"Участник":"Не в группе";
+ document.querySelector("#classRoleLabel").textContent=owner?"Создатель класса":member?"Участник":"Не в группе";
+ document.querySelector("#classAccessPanel .panel-head h2").textContent="Класс "+(userProfile?.class_name||"");
  if(owner){restoreOwnerInvite();await loadOwnerRequests();}
- if(member&&!owner) document.querySelector("#classRoleLabel").textContent="Участник 10А";
+ if(member&&!owner) document.querySelector("#classRoleLabel").textContent="Участник "+(userProfile?.class_name||"");
 }
 function subscribeOwnerRequests(groupId){
  if(classRequestsChannel){db.removeChannel(classRequestsChannel);classRequestsChannel=null;}
@@ -375,7 +376,7 @@ function showClassRequestNotice(name){
  const toast=document.querySelector("#classNotificationToast");
  if(toast){toast.textContent="Новая заявка в класс: "+name;toast.hidden=false;clearTimeout(showClassRequestNotice.timer);showClassRequestNotice.timer=setTimeout(()=>toast.hidden=true,9000);}
  if("Notification" in window&&Notification.permission==="granted"){
-  try{new Notification("Новая заявка в класс 10А",{body:name+" хочет присоединиться к расписанию."});}catch{}
+  try{new Notification("Новая заявка в класс "+(userProfile?.class_name||""),{body:name+" хочет присоединиться к расписанию."});}catch{}
  }
 }
 document.querySelector("#enableClassNotifications").onclick=async()=>{
@@ -407,7 +408,7 @@ async function reviewJoinRequest(id,approve,button){
  const {data,error}=await db.rpc("review_class_join_request",{p_request_id:id,p_approve:approve});
  button.disabled=false;
  if(error){document.querySelector("#ownerClassMessage").textContent="Ошибка: "+error.message;return;}
- document.querySelector("#ownerClassMessage").textContent=approve?"Заявка одобрена. Участник получил доступ к расписанию 10А.":"Заявка отклонена.";
+ document.querySelector("#ownerClassMessage").textContent=approve?"Заявка одобрена. Участник получил доступ к классу.":"Заявка отклонена.";
  await loadOwnerRequests();
 }
 document.querySelector("#generateJoinCode").onclick=async()=>{
@@ -440,7 +441,23 @@ function showSetup(user){currentUser=user;document.querySelector("#authGate").hi
 async function authAction(mode){const email=document.querySelector("#authEmail").value.trim(),password=document.querySelector("#authPassword").value,msg=document.querySelector("#authMessage");if(!email||password.length<8){msg.textContent="Укажи почту и пароль не короче 8 символов.";return;}msg.textContent="Подождите…";const r=mode==="signup"?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});if(r.error){msg.textContent=r.error.message;return;}if(mode==="signup"&&!r.data.session){msg.textContent="Проверь почту и подтверди регистрацию, затем войди.";return;}const u=r.data.user;if(!u){msg.textContent="Не удалось получить аккаунт.";return;}try{const p=await getProfile(u);if(p)await enterApp(u,p);else showSetup(u);}catch(e){msg.textContent=e.message;}}
 document.querySelector("#signInBtn").onclick=()=>authAction("signin");document.querySelector("#signUpBtn").onclick=()=>authAction("signup");
 
-document.querySelector("#setupForm").onsubmit=async e=>{e.preventDefault();const p={user_id:currentUser.id,display_name:document.querySelector("#profileName").value.trim(),class_name:document.querySelector("#profileClass").value.trim(),schedule_mode:document.querySelector("#scheduleMode").value};const {data,error}=await db.from("user_profiles").upsert(p).select().single();if(error){document.querySelector("#setupMessage").textContent=error.message;return;}const code=document.querySelector("#setupJoinCode").value.trim();if(code){const joined=await db.rpc("request_to_join_class",{p_code:code});if(joined.error){document.querySelector("#setupMessage").textContent="Профиль сохранён, но заявку отправить не удалось: "+joined.error.message;await enterApp(currentUser,data);return;}document.querySelector("#setupMessage").textContent="Профиль создан. Заявка владельцу отправлена.";}await enterApp(currentUser,data);};
+document.querySelector("#setupForm").onsubmit=async e=>{
+ e.preventDefault();
+ const p={user_id:currentUser.id,display_name:document.querySelector("#profileName").value.trim(),class_name:document.querySelector("#profileClass").value.trim(),schedule_mode:document.querySelector("#scheduleMode").value};
+ const {data,error}=await db.from("user_profiles").upsert(p).select().single();
+ if(error){document.querySelector("#setupMessage").textContent=error.message;return;}
+ const code=document.querySelector("#setupJoinCode").value.trim();
+ if(code){
+  const joined=await db.rpc("request_to_join_class",{p_code:code});
+  if(joined.error){document.querySelector("#setupMessage").textContent="Профиль сохранён, но заявку отправить не удалось: "+joined.error.message;await enterApp(currentUser,data);return;}
+  document.querySelector("#setupMessage").textContent="Профиль создан. Заявка владельцу отправлена.";
+ }else if(data.class_name!=="10А"){
+  const created=await db.rpc("create_my_class_group");
+  if(created.error){document.querySelector("#setupMessage").textContent="Профиль сохранён, но создать класс не удалось: "+created.error.message;await enterApp(currentUser,data);return;}
+  document.querySelector("#setupMessage").textContent="Класс создан. Теперь ты его владелец и можешь создать приглашение.";
+ }
+ await enterApp(currentUser,data);
+};
 document.querySelector("#accountButton").onclick=async()=>{if(currentUser){await db.auth.signOut();currentUser=null;userProfile=null;}document.querySelector("#appShell").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#authGate").hidden=false;};
 db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){currentUser=null;userProfile=null;}});
 async function boot(){const {data:{session}}=await db.auth.getSession();if(session?.user){try{const p=await getProfile(session.user);if(p)await enterApp(session.user,p);else showSetup(session.user);}catch(e){document.querySelector("#authMessage").textContent=e.message;}}}
