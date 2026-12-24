@@ -61,6 +61,7 @@ let entries=[],cloudEvents=[],personalEvents=[],currentUser=null,userProfile=nul
 let localEvents=readStore("schoolCalendarEvents",[]);
 let notes=readStore("schoolCalendarNotes",[]);
 let reminderTimers=[];
+let classRequestsChannel=null;
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 function readStore(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback;}catch{return fallback;}}
 function saveStore(key,value){localStorage.setItem(key,JSON.stringify(value));}
@@ -213,6 +214,28 @@ async function loadClassAccess(){
  if(owner) await loadOwnerRequests();
  if(member&&!owner) document.querySelector("#classRoleLabel").textContent="Участник 10А";
 }
+function subscribeOwnerRequests(groupId){
+ if(classRequestsChannel){db.removeChannel(classRequestsChannel);classRequestsChannel=null;}
+ classRequestsChannel=db.channel("owner-requests-"+groupId)
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"class_join_requests",filter:"group_id=eq."+groupId},payload=>{
+   const item=payload.new||{};
+   showClassRequestNotice(item.display_name||"Новый участник");
+   loadOwnerRequests();
+  }).subscribe();
+}
+function showClassRequestNotice(name){
+ const toast=document.querySelector("#classNotificationToast");
+ if(toast){toast.textContent="Новая заявка в класс: "+name;toast.hidden=false;clearTimeout(showClassRequestNotice.timer);showClassRequestNotice.timer=setTimeout(()=>toast.hidden=true,9000);}
+ if("Notification" in window&&Notification.permission==="granted"){
+  try{new Notification("Новая заявка в класс 10А",{body:name+" хочет присоединиться к расписанию."});}catch{}
+ }
+}
+document.querySelector("#enableClassNotifications").onclick=async()=>{
+ const status=document.querySelector("#classNotificationStatus");
+ if(!("Notification" in window)){status.textContent="Уведомления браузера здесь не поддерживаются. Оповещения внутри приложения будут работать.";return;}
+ try{const permission=await Notification.requestPermission();status.textContent=permission==="granted"?"Уведомления включены для открытого приложения.":"Разрешение не предоставлено.";}
+ catch{status.textContent="Не удалось запросить разрешение браузера.";}
+};
 async function loadOwnerRequests(){
  const host=document.querySelector("#classJoinRequests");
  const {data,error}=await db.from("class_join_requests").select("id,display_name,created_at,status").eq("status","pending").order("created_at");
