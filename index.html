@@ -69,7 +69,7 @@
       <section class="panel">
         <div class="panel-head"><div><div class="eyebrow">ПЛАН НА ДЕНЬ</div><h2 id="dayTitle">Сегодня</h2></div><div class="panel-actions"><button id="refresh" class="ghost">↻ Обновить</button></div></div>
         <div id="lessons" class="lessons"><div class="empty">Загружаю расписание…</div></div><form id="lessonForm" class="inline-form" hidden><div class="eyebrow">ДОБАВИТЬ УРОК</div><label>Предмет<input id="lessonSubject" maxlength="80" required></label><div class="form-row"><label>Дата<input id="lessonDate" type="date" required></label><label>Номер урока<input id="lessonNumber" type="number" min="1" max="12" value="1" required></label></div><div class="form-row"><label>Начало<input id="lessonStart" type="time" required></label><label>Конец<input id="lessonEnd" type="time" required></label></div><label>Кабинет<input id="lessonRoom" maxlength="30"></label><div class="form-actions"><button class="ghost" type="button" id="lessonCancel">Отмена</button><button class="primary-btn" type="submit">Добавить в расписание</button></div><div id="lessonMessage" class="auth-message"></div></form><button id="addLessonOpen" class="ghost add-lesson-btn" hidden>＋ Добавить урок</button>
-        <section class="stats-box"><div class="eyebrow">НЕДЕЛЬНАЯ СТАТИСТИКА</div><div id="weekStats" class="week-stats">Загружаю…</div></section>
+        <details id="weeklyStatsDetails" class="stats-box"><summary class="stats-summary"><span><span class="eyebrow">НЕДЕЛЬНАЯ СТАТИСТИКА</span><strong>Статистика предметов</strong></span><span class="stats-chevron" aria-hidden="true">⌄</span></summary><div id="weekStats" class="week-stats">Загружаю…</div></details>
       </section>
 
       <section class="panel feature-panel">
