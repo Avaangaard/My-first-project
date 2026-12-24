@@ -249,17 +249,34 @@ async function loadClassChat(){
  host.innerHTML='<div class="empty">Загружаю сообщения…</div>';
  const {data,error}=await db.from("class_messages").select("id,sender_id,body,created_at").eq("group_id",activeClassGroupId).order("created_at",{ascending:true}).limit(100);
  if(error){host.textContent="Не удалось загрузить чат: "+error.message;return;}
- const ids=[...new Set((data||[]).map(x=>x.sender_id))];let profiles=[];
+ const ids=[...new Set((data||[]).map(x=>x.sender_id))];let profiles=[],roleRows=[];
  if(ids.length){const p=await db.from("user_profiles").select("user_id,display_name").in("user_id",ids);if(!p.error)profiles=p.data||[];}
+ const roleResult=await db.rpc("chat_sender_roles",{p_group_id:activeClassGroupId});if(!roleResult.error)roleRows=roleResult.data||[];
  const names=new Map(profiles.map(x=>[x.user_id,x.display_name||"Участник"]));
- renderClassMessages(data||[],names);
+ const roles=new Map(roleRows.map(x=>[x.user_id,x]));
+ renderClassMessages(data||[],names,roles);
  if(classChatChannel)db.removeChannel(classChatChannel);
  classChatChannel=db.channel("class-chat-"+activeClassGroupId).on("postgres_changes",{event:"*",schema:"public",table:"class_messages",filter:"group_id=eq."+activeClassGroupId},()=>loadClassChat()).subscribe();
 }
-function renderClassMessages(rows,names=new Map()){
+function renderClassMessages(rows,names=new Map(),roles=new Map()){
  const host=document.querySelector("#chatMessages");if(!host)return;host.innerHTML="";
  if(!rows.length){host.innerHTML='<div class="empty">Сообщений пока нет. Начни разговор!</div>';return;}
- rows.forEach(m=>{const card=document.createElement("article");card.className="chat-message"+(m.sender_id===currentUser?.id?" own":"");const body=document.createElement("p");body.textContent=m.body;const meta=document.createElement("small");meta.textContent=(m.sender_id===currentUser?.id?"Ты":(names.get(m.sender_id)||"Участник"))+" · "+new Date(m.created_at).toLocaleString("ru-RU",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});card.append(body,meta);host.append(card);});host.scrollTop=host.scrollHeight;
+ rows.forEach(m=>{
+  const card=document.createElement("article");card.className="chat-message"+(m.sender_id===currentUser?.id?" own":"");
+  const body=document.createElement("p");body.textContent=m.body;
+  const meta=document.createElement("div");meta.className="chat-message-meta";
+  const author=document.createElement("strong");author.className="chat-message-author";author.textContent=m.sender_id===currentUser?.id?"Ты":(names.get(m.sender_id)||"Участник");
+  meta.append(author);
+  const role=roles.get(m.sender_id);let roleLabel="";
+  if(role?.is_platform_creator)roleLabel="Создатель платформы";
+  else if(role?.is_platform_admin)roleLabel="Администратор платформы";
+  else if(role?.member_role==="owner")roleLabel="Владелец класса";
+  else if(role?.member_role==="moderator")roleLabel="Модератор";
+  else roleLabel="Участник";
+  const badge=document.createElement("span");badge.className="chat-role-badge"+(role?.is_platform_creator?" creator":role?.is_platform_admin?" admin":"");badge.textContent=roleLabel;meta.append(badge);
+  const date=document.createElement("small");date.className="chat-message-date";date.textContent=new Date(m.created_at).toLocaleString("ru-RU",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+  card.append(body,meta,date);host.append(card);
+ });host.scrollTop=host.scrollHeight;
 }
 document.querySelector("#chatForm")?.addEventListener("submit",async e=>{e.preventDefault();const field=document.querySelector("#chatMessageInput"),body=field.value.trim();if(!body||!currentUser||!activeClassGroupId)return;const button=e.submitter;button.disabled=true;const {error}=await db.from("class_messages").insert({group_id:activeClassGroupId,sender_id:currentUser.id,body});button.disabled=false;if(error){setExtraStatus("chatStatus","Не удалось отправить сообщение: "+error.message);return;}field.value="";setExtraStatus("chatStatus","Сообщение отправлено.");await loadClassChat();});
 async function loadClassNotifications(){
