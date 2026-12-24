@@ -1,6 +1,7 @@
 const SUPABASE_URL = "https://zmrmzmvhtrcwfoltuwgm.supabase.co";
 const SUPABASE_KEY = "sb_publishable_kSjJozDOPvIo6O3t73yIvQ_uLz_wgOv";
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storage:window.localStorage}});
+window.schoolSupabaseClient = db;
 const bellTimes=[["08:00","08:35"],["08:50","09:25"],["09:40","10:15"],["10:30","11:05"],["11:15","11:50"],["11:55","12:30"],["12:40","13:15"]];
 const dayNames=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
 const dayFull=["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"];
@@ -140,6 +141,7 @@ const extraTabDefs=[
  ["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"],["holidays","☼","Праздники и каникулы"],
  ["history","↺","История"],["management","⚙","Управление"],["profile","◉","Мой профиль"],["interfaceSettings","☷","Настройки интерфейса"],["optimization","⌁","Оптимизация"]
 ];
+let extraTabsHandlersBound=false;
 function setupExtraTabs(){
  const nav=document.querySelector("#extraTabsNav");nav.innerHTML="";
  const tabs=[...extraTabDefs];if(currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5")tabs.push(["controlCenter","⌘","Центр управления"]);tabs.forEach(([key,icon,label])=>{const b=document.createElement("button");b.type="button";b.className="tab-btn";b.dataset.tab=key;b.innerHTML="<span>"+icon+"</span>"+label;b.addEventListener("click",()=>activateTab(key));registerExtraTab(b);});
@@ -150,6 +152,7 @@ function setupExtraTabs(){
  if(manage&&access&&!manage.contains(access))manage.append(access);
  // История расписания остаётся внутри раскрывающегося раздела расписания.
  // Отдельная вкладка «История» использует собственный список и кнопку обновления.
+ if(!extraTabsHandlersBound){
  document.querySelector("#openClassManagement")?.addEventListener("click",()=>{const creator=currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5";if(creator){activateTab("controlCenter");setTimeout(()=>document.querySelector("#adminClassList")?.scrollIntoView({behavior:"smooth",block:"start"}),80);return;}const p=document.querySelector("#classAccessPanel");if(p){p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"start"});}});
  document.querySelector("#openProfileFromTab")?.addEventListener("click",()=>document.querySelector("#profileOpen").click());
  document.querySelector("#refreshClassNotifications")?.addEventListener("click",loadClassNotifications);
@@ -161,6 +164,9 @@ function setupExtraTabs(){
  document.querySelector("#installAppOpen")?.addEventListener("click",()=>document.querySelector("#installHelp").hidden=false);
  document.querySelector("#installHelpClose")?.addEventListener("click",()=>document.querySelector("#installHelp").hidden=true);
  document.querySelector("#installHelpDone")?.addEventListener("click",()=>document.querySelector("#installHelp").hidden=true);
+ document.querySelector("#refreshHistoryExtra")?.addEventListener("click",loadHistoryExtra);
+ extraTabsHandlersBound=true;
+ }
 }
 async function loadHistoryExtra(){
  const host=document.querySelector("#historyListExtra");if(!host)return;
@@ -859,7 +865,12 @@ document.querySelector("#copyAppLink").onclick=async()=>{const field=document.qu
 
 document.querySelector("#settingsSignOut").onclick=async()=>{if(currentUser)await db.auth.signOut();currentUser=null;userProfile=null;closeProfileSettings();document.querySelector("#appShell").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#authGate").hidden=false;};
 db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){currentUser=null;userProfile=null;}});
-async function boot(){const {data:{session}}=await db.auth.getSession();if(session?.user){const allowed=await checkMyAppAccess();if(allowed===false){await lockOutBlockedUser();return;}if(allowed===null){document.querySelector("#authMessage").textContent="Не удалось проверить доступ к приложению. Подключись к интернету и перезагрузи страницу.";return;}try{const p=await getProfile(session.user);if(p)await enterApp(session.user,p);else showSetup(session.user);}catch(e){const cached=readStore("profileCache_"+session.user.id,null);if(cached)await enterApp(session.user,cached);else document.querySelector("#authMessage").textContent="Нет соединения. Для первого входа на этом устройстве нужен интернет.";}}}
+async function boot(){
+ const {data,error}=await db.auth.getSession();
+ if(error){document.querySelector("#authMessage").textContent="Не удалось восстановить сессию. Проверь подключение и обнови страницу.";return;}
+ const session=data?.session;
+ if(!session?.user){document.querySelector("#authGate").hidden=false;document.querySelector("#setupGate").hidden=true;document.querySelector("#appShell").hidden=true;return;}
+ if(session?.user){const allowed=await checkMyAppAccess();if(allowed===false){await lockOutBlockedUser();return;}if(allowed===null){document.querySelector("#authMessage").textContent="Не удалось проверить доступ к приложению. Подключись к интернету и перезагрузи страницу.";return;}try{const p=await getProfile(session.user);if(p)await enterApp(session.user,p);else showSetup(session.user);}catch(e){const cached=readStore("profileCache_"+session.user.id,null);if(cached)await enterApp(session.user,cached);else document.querySelector("#authMessage").textContent="Нет соединения. Для первого входа на этом устройстве нужен интернет.";}}}
 
 tick();setInterval(tick,1000);setInterval(renderLessons,30000);setInterval(async()=>{if(currentUser){const allowed=await checkMyAppAccess();if(allowed===false)await lockOutBlockedUser();}},30000);window.addEventListener("online",()=>{updateOfflineUi();if(!document.querySelector("#appShell").hidden){loadSchedule();loadCloudEvents();loadClassAccess();}});window.addEventListener("offline",()=>{updateOfflineUi();loadSchedule();loadCloudEvents();});renderDays();renderBells();renderCalendar();renderSelectedEvents();renderNotes();setupExtraTabs();setupWeeklyStatsDisclosure();scheduleSmartNotifications();boot();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>scheduleNotifications()).catch(console.warn));
