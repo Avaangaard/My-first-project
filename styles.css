@@ -11,3 +11,5 @@ header,.panel-head,.clock-card,.lesson,.days{display:flex;align-items:center;jus
 
 .lesson.completed .subject,.lesson.completed .time{text-decoration:line-through;opacity:.55}
 .lesson.completed .num{opacity:.55}
+
+.bell-item{display:flex;flex-direction:column;gap:5px;min-width:0}.bell-break{text-align:center;color:#a99cff;font-size:10px;padding:2px 0 4px}
