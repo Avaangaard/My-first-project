@@ -104,6 +104,13 @@ function activateTab(name){
  if(name==="notes")renderNotes();
 }
 document.querySelectorAll(".tab-btn").forEach(b=>b.addEventListener("click",()=>activateTab(b.dataset.tab)));
+const extraTabsToggle=document.querySelector("#extraTabsToggle");
+const extraTabsPanel=document.querySelector("#extraTabsPanel");
+const extraTabsEmpty=document.querySelector("#extraTabsEmpty");
+function setExtraTabsExpanded(expanded){extraTabsPanel.hidden=!expanded;extraTabsToggle.setAttribute("aria-expanded",String(expanded));document.querySelector("#extraTabsChevron").textContent=expanded?"⌃":"⌄";localStorage.setItem("extraTabsExpanded",expanded?"1":"0");}
+extraTabsToggle.addEventListener("click",()=>setExtraTabsExpanded(extraTabsPanel.hidden));
+setExtraTabsExpanded(localStorage.getItem("extraTabsExpanded")==="1");
+function registerExtraTab(button){const nav=document.querySelector("#extraTabsNav");nav.append(button);extraTabsEmpty.hidden=nav.children.length>0;}
 function renderDays(){
  const base=new Date(selected);base.setDate(base.getDate()-((base.getDay()+6)%7));
  const host=document.querySelector("#days");host.innerHTML="";
