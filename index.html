@@ -18,6 +18,15 @@
  <div id="adminClassMessage" class="auth-message"></div><div class="eyebrow requests-heading">ЗАЯВКИ НА СОЗДАНИЕ КЛАССОВ</div><div id="adminClassCreationRequests" class="request-list">Загрузка заявок…</div>
  <div class="eyebrow requests-heading">УПРАВЛЕНИЕ КЛАССАМИ</div>
  <div id="adminClassList" class="request-list">Загрузка классов…</div>
+ <div class="eyebrow requests-heading">КОМАНДА ПЛАТФОРМЫ И РОЛИ</div>
+ <p class="auth-copy">Создатель платформы назначает администраторов и модераторов. Администраторы управляют классами, модераторы помогают следить за порядком в чатах.</p>
+ <form id="platformRoleForm" class="inline-form">
+  <label>Пользователь<select id="platformRoleUser" required><option value="">Загрузка пользователей…</option></select></label>
+  <label>Роль<select id="platformRoleChoice"><option value="admin">Администратор платформы</option><option value="moderator">Модератор платформы</option><option value="user">Обычный участник</option></select></label>
+  <button class="primary-btn" type="submit">Выдать роль</button>
+ </form>
+ <div id="platformRoleMessage" class="auth-message"></div>
+ <div id="platformRoleList" class="request-list">Загрузка ролей…</div>
 </div></div></section>
     <section class="clock-card"><div><div id="today" class="muted">Загрузка даты…</div><div id="clock" class="clock">--:--</div></div><div class="cloud-state" id="cloudState">Подключение…</div></section>
     <section class="next-card" id="nextLessonCard"><div class="next-top"><span class="eyebrow">БЛИЖАЙШИЙ УРОК</span><button id="todayMode" class="ghost">Сегодня</button></div><div id="nextLessonName" class="next-name">Загружаю расписание…</div><div id="nextLessonMeta" class="next-meta">Проверяю ближайший урок</div><div id="nextLessonCountdown" class="next-countdown">--:--:--</div></section>
