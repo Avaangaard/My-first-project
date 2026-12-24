@@ -47,6 +47,26 @@
         <div id="lessons" class="lessons"><div class="empty">Загружаю расписание…</div></div><form id="lessonForm" class="inline-form" hidden><div class="eyebrow">ДОБАВИТЬ УРОК</div><label>Предмет<input id="lessonSubject" maxlength="80" required></label><div class="form-row"><label>Дата<input id="lessonDate" type="date" required></label><label>Номер урока<input id="lessonNumber" type="number" min="1" max="12" value="1" required></label></div><div class="form-row"><label>Начало<input id="lessonStart" type="time" required></label><label>Конец<input id="lessonEnd" type="time" required></label></div><label>Кабинет<input id="lessonRoom" maxlength="30"></label><div class="form-actions"><button class="ghost" type="button" id="lessonCancel">Отмена</button><button class="primary-btn" type="submit">Добавить в расписание</button></div><div id="lessonMessage" class="auth-message"></div></form><button id="addLessonOpen" class="ghost add-lesson-btn" hidden>＋ Добавить урок</button>
         <section class="stats-box"><div class="eyebrow">НЕДЕЛЬНАЯ СТАТИСТИКА</div><div id="weekStats" class="week-stats">Загружаю…</div></section>
       </section>
+
+      <section class="panel feature-panel">
+        <div class="panel-head"><div><div class="eyebrow">ИМПОРТ ПО ФОТО</div><h2>Распознать расписание</h2></div></div>
+        <p class="auth-copy">Выбери фото или скриншот расписания. После распознавания проверь текст и приведи строки к формату: Пн | 1 | Математика | 08:00-08:40 | 101.</p>
+        <label class="upload-label">Фото расписания<input id="schedulePhoto" type="file" accept="image/*" capture="environment"></label>
+        <label>Понедельник нужной недели<input id="ocrWeekStart" type="date"></label>
+        <label>Распознанный текст — можно исправить вручную<textarea id="ocrText" rows="6" placeholder="Пн 1 Математика 08:00-08:40 101"></textarea></label>
+        <div class="form-actions"><button id="ocrImport" class="primary-btn" type="button" disabled>Импортировать уроки</button></div>
+        <div id="ocrStatus" class="auth-message">Загрузи изображение, чтобы начать.</div>
+      </section>
+      <section class="panel feature-panel">
+        <div class="panel-head"><div><div class="eyebrow">АВТОМАТИЧЕСКИЕ НАПОМИНАНИЯ</div><h2>Умные уведомления</h2></div></div>
+        <p class="auth-copy">Напоминания за 10 минут до урока и личного события. Работают, пока приложение открыто; разреши уведомления в браузере.</p>
+        <div class="form-actions"><button id="enableSmartNotifications" class="primary-btn" type="button">Включить</button><button id="disableSmartNotifications" class="ghost" type="button">Выключить</button></div>
+        <div id="smartNotificationStatus" class="auth-message">Настройка действует только для этого аккаунта на этом устройстве.</div>
+      </section>
+      <section class="panel feature-panel">
+        <div class="panel-head"><div><div class="eyebrow">ЖУРНАЛ</div><h2>История изменений</h2></div><button id="refreshHistory" class="ghost" type="button">Обновить</button></div>
+        <div id="historyList" class="history-list">Загрузка истории…</div>
+      </section>
       <section class="panel bell-panel"><div class="panel-head"><div><div class="eyebrow">ПЕРВАЯ СМЕНА</div><h2>Звонки</h2></div></div><div id="bells" class="bells"></div></section>
     </section>
     <section id="notesView" class="tab-view" hidden>
@@ -62,6 +82,6 @@
     </section>
     <footer><span id="accountLabel">Гостевой режим</span> · <button id="accountButton" class="footer-btn">Аккаунт / выход</button></footer>
   </main>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>\n  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script src="app.js"></script>
 </body></html>
