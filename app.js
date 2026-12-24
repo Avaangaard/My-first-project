@@ -287,6 +287,7 @@ function scheduleSmartNotifications(){
   }
  });
 }
+function scheduleNotifications(){scheduleSmartNotifications();}
 document.querySelector("#enableSmartNotifications").onclick=async()=>{
  const status=document.querySelector("#smartNotificationStatus");
  if(!("Notification" in window)){status.textContent="Браузер не поддерживает системные уведомления.";return;}
