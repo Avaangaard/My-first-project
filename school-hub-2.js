@@ -8,7 +8,7 @@
   const key = name => "schoolHub20_" + user?.id + "_" + name;
   const read = (name, fallback) => { try { return JSON.parse(localStorage.getItem(key(name)) || "null") ?? fallback; } catch { return fallback; } };
   const write = (name, value) => { try { localStorage.setItem(key(name), JSON.stringify(value)); } catch {} };
-  const uid = () => crypto.randomUUID ? crypto.randomUUID() : "sh20-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+  const uid = () => crypto.randomUUID ? crypto.randomUUID() : "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); });
   const status = (id, message) => { const node=$(id); if(node) node.textContent=message; };
   const node = (tag, cls, value) => { const el=document.createElement(tag); if(cls)el.className=cls; if(value!==undefined)el.textContent=value; return el; };
   const localNotesKey = () => "schoolCalendarNotes_" + user.id;
@@ -146,19 +146,21 @@
   }
   function startTimer() {
     if(timer)return;
-    const saved=read("timer",{remaining,mode:"focus"}); saved.running=true; write("timer",saved);
-    timer=setInterval(()=>{remaining=Math.max(0,remaining-1);drawTimer();write("timer",{remaining,mode:saved.mode,running:true});if(remaining===0)completeSession();},1000);
+    const saved=read("timer",{remaining,mode:"focus"}); const endsAt=Date.now()+remaining*1000; saved.running=true; saved.endsAt=endsAt; write("timer",saved);
+    timer=setInterval(()=>{remaining=Math.max(0,Math.ceil((endsAt-Date.now())/1000));drawTimer();write("timer",{remaining,mode:saved.mode,running:true,endsAt});if(remaining===0)completeSession();},1000);
     status("sh20TimerStatus","Таймер запущен. Оставшееся время сохраняется при перезагрузке страницы.");
   }
   function initTimer() {
     const saved=read("timer",null);
     if(saved&&Number.isFinite(saved.remaining)){remaining=Math.max(0,Math.min(150*60,saved.remaining));}
+    if(saved?.running&&Number.isFinite(saved.endsAt)) remaining=Math.max(0,Math.ceil((saved.endsAt-Date.now())/1000));
     drawTimer();
     $("sh20TimerStart")?.addEventListener("click",startTimer);
-    $("sh20TimerPause")?.addEventListener("click",()=>{stopTimer();const s=read("timer",{mode:"focus"});write("timer",{remaining,mode:s.mode,running:false});status("sh20TimerStatus","Таймер на паузе.");});
+    $("sh20TimerPause")?.addEventListener("click",()=>{stopTimer();const s=read("timer",{mode:"focus"});write("timer",{remaining,mode:s.mode,running:false,endsAt:null});status("sh20TimerStatus","Таймер на паузе.");});
     $("sh20TimerReset")?.addEventListener("click",()=>{stopTimer();setTimerMode("focus");});
     $("sh20TimerBreak")?.addEventListener("click",()=>{stopTimer();setTimerMode("short");});
-    if(saved?.running&&navigator.onLine)startTimer();
+    if(saved?.running&&remaining===0)completeSession();
+    else if(saved?.running)startTimer();
   }
   function exportBackup() {
     const payload={format:"schoolhub-backup-v1",created_at:new Date().toISOString(),grades,sessions,notes:readLocalNotes(),preferences:{theme:localStorage.getItem("calendarTheme_"+user.id),appearance:localStorage.getItem("calendarAppearance_"+user.id),tabs:localStorage.getItem("schoolPlatformNav_"+user.id)}};
@@ -171,10 +173,11 @@
     if(!file||file.size>2*1024*1024)throw new Error("Файл пустой или превышает 2 МБ.");
     const data=JSON.parse(await file.text());
     if(data.format!=="schoolhub-backup-v1"||!Array.isArray(data.grades)||!Array.isArray(data.sessions)||!Array.isArray(data.notes))throw new Error("Формат резервной копии не распознан.");
-    const validGrades=data.grades.filter(x=>x&&typeof x.subject==="string"&&typeof x.grade==="string"&&typeof x.grade_date==="string").slice(0,300).map(x=>({...x,id:typeof x.id==="string"?x.id:uid(),user_id:user.id}));
-    const validSessions=data.sessions.filter(x=>x&&Number.isInteger(Number(x.duration_minutes))&&Number(x.duration_minutes)>=1&&Number(x.duration_minutes)<=240).slice(0,500).map(x=>({...x,id:typeof x.id==="string"?x.id:uid(),user_id:user.id}));
+    const isUuid=value=>typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+    const validGrades=data.grades.filter(x=>x&&typeof x.subject==="string"&&typeof x.grade==="string"&&typeof x.grade_date==="string").slice(0,300).map(x=>({...x,id:isUuid(x.id)?x.id:uid(),user_id:user.id}));
+    const validSessions=data.sessions.filter(x=>x&&Number.isInteger(Number(x.duration_minutes))&&Number(x.duration_minutes)>=1&&Number(x.duration_minutes)<=240).slice(0,500).map(x=>({...x,id:isUuid(x.id)?x.id:uid(),user_id:user.id}));
     grades=mergeById(grades,validGrades);sessions=mergeById(sessions,validSessions);write("grades",grades);write("sessions",sessions);
-    const mergedNotes=mergeById(readLocalNotes(),data.notes.filter(x=>x&&typeof x.title==="string"&&typeof x.body==="string").slice(0,500).map(x=>({...x,id:typeof x.id==="string"?x.id:uid()})));
+    const mergedNotes=mergeById(readLocalNotes(),data.notes.filter(x=>x&&typeof x.title==="string"&&typeof x.body==="string").slice(0,500).map(x=>({...x,id:isUuid(x.id)?x.id:uid()})));
     localStorage.setItem(localNotesKey(),JSON.stringify(mergedNotes));
     if(navigator.onLine){
       const [g,s]=await Promise.all([db().from("personal_grade_entries").upsert(validGrades,{onConflict:"id"}),db().from("personal_study_sessions").upsert(validSessions,{onConflict:"id"})]);
@@ -214,7 +217,7 @@
         const count=(votes.data||[]).filter(v=>v.option_id===option.id).length;
         const line=node("div","sh20-poll-option");
         line.append(node("span","",option.label),node("small","",String(count)));
-        if(!voted&&!poll.closes_at||(!voted&&new Date(poll.closes_at)>new Date())){
+        if(!voted&&(!poll.closes_at||new Date(poll.closes_at)>new Date())){
           const vote=node("button","ghost","Голосовать");vote.type="button";
           vote.addEventListener("click",async()=>{vote.disabled=true;const r=await db().from("class_poll_votes").insert({poll_id:poll.id,option_id:option.id,user_id:user.id});if(r.error)status("sh20ChatStatus","Голос не сохранён: "+r.error.message);await loadPolls(groupId);});
           line.append(vote);
@@ -270,7 +273,7 @@
     try{
       recordingStream=await navigator.mediaDevices.getUserMedia({audio:true});recordingParts=[];
       recorder=new MediaRecorder(recordingStream);recorder.ondataavailable=e=>{if(e.data.size)recordingParts.push(e.data);};
-      recorder.onstop=async()=>{recordingStream?.getTracks().forEach(t=>t.stop());recordingStream=null;const blob=new Blob(recordingParts,{type:recorder.mimeType||"audio/webm"});const file=new File([blob],"voice-note.webm",{type:blob.type});await uploadChatFile(file);};
+      recorder.onstop=async()=>{recordingStream?.getTracks().forEach(t=>t.stop());recordingStream=null;const blob=new Blob(recordingParts,{type:recorder.mimeType||"audio/webm"});const ext=blob.type.includes("mp4")?"m4a":blob.type.includes("ogg")?"ogg":"webm";const file=new File([blob],"voice-note."+ext,{type:blob.type});await uploadChatFile(file);$("sh20VoiceRecord").textContent="● Записать голосовое";};
       recorder.start();$("sh20VoiceRecord").textContent="Остановить запись";status("sh20ChatStatus","Идёт запись голосового сообщения. Нажми кнопку ещё раз, чтобы отправить.");
     }catch(error){status("sh20ChatStatus","Не удалось начать запись: "+(error.message||"проверь разрешение микрофона"));}
   }
