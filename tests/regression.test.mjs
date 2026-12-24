@@ -28,7 +28,7 @@ test("service worker cache version is advanced", () => { assert.match(sw,/school
 test("auth screen does not promise a non-existent guest mode", () => { assert.doesNotMatch(html,/Можно продолжить как гость/); });
 
 test("School Hub 2.0 adds private learning data and safe chat media", () => {
- const migration = read("../supabase/migrations/20261225120000_school_hub_2_0_features.sql");
+ const migration = read("../supabase/migrations/20261224232200_school_hub_2_0_personal_learning_and_class_media.sql");
  const module = read("../school-hub-2.js");
  assert.match(migration,/personal_grade_entries/);
  assert.match(migration,/personal_study_sessions/);
