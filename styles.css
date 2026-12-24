@@ -164,3 +164,17 @@ body.compact-ui .lesson,body.compact-ui .event-card,body.compact-ui .note-card{p
 
 .creator-chat-picker{display:flex;flex-direction:column;gap:7px;margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
 .creator-chat-picker select{width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--input,var(--panel));color:var(--text);font:inherit}
+
+/* Hamburger menu for secondary app sections */
+.extra-tabs-section{display:flex;flex-direction:column;align-items:flex-end;position:relative;margin:-4px 0 14px;z-index:5}
+.extra-tabs-toggle{width:auto;min-width:132px;justify-content:flex-end;gap:10px;padding:11px 14px;border-radius:14px;background:var(--panel,#191c24);box-shadow:0 5px 18px rgba(0,0,0,.12)}
+.extra-tabs-toggle .extra-tabs-label{font-size:13px;letter-spacing:.01em}
+.hamburger-mark{width:18px;height:15px;display:inline-flex;flex-direction:column;justify-content:space-between;flex:none}
+.hamburger-mark i{display:block;width:18px;height:2px;border-radius:4px;background:currentColor;transition:transform .18s ease,opacity .18s ease}
+.extra-tabs-toggle.is-open .hamburger-mark i:first-child{transform:translateY(6.5px) rotate(45deg)}
+.extra-tabs-toggle.is-open .hamburger-mark i:nth-child(2){opacity:0}
+.extra-tabs-toggle.is-open .hamburger-mark i:last-child{transform:translateY(-6.5px) rotate(-45deg)}
+.extra-tabs-panel{position:absolute;right:0;top:calc(100% + 6px);width:min(100%,360px);margin:0;padding:10px;background:var(--panel,#191c24);box-shadow:0 14px 36px rgba(0,0,0,.3);z-index:20}
+.extra-tabs-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.extra-tabs-nav .tab-btn{min-width:0;min-height:62px;justify-content:center;border:1px solid var(--line);background:rgba(255,255,255,.025);font-size:12px}
+.extra-tabs-nav .tab-btn.active{background:#302b48;border-color:#6759a5}
