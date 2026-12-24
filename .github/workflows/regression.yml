@@ -1,7 +1,7 @@
 name: Regression checks
 on:
   push:
-    branches: [main, stability-session-fixes]
+    branches: [main, stability-session-fixes, school-hub-2-0]
   pull_request:
     branches: [main]
 jobs:
