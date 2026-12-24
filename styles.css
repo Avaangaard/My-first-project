@@ -142,3 +142,22 @@ header>div:first-child{min-width:0;flex:1 1 150px}
 body[data-theme="light"] .platform-user-row,body[data-theme="light"] .platform-user-search input{background:#f0f2f8;color:#273044;border-color:#dce1eb}
 body[data-theme="light"] .platform-user-status{background:#e0f3e9;color:#28714d}
 body[data-theme="light"] .platform-user-status.blocked{background:#f7e4e6;color:#9b3d4a}
+
+/* Creator control center, iPhone install help and personal appearance */
+.platform-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.platform-stat-card{display:flex;flex-direction:column;gap:5px;padding:13px;border:1px solid var(--line);border-radius:13px;background:var(--panel)}
+.platform-stat-card strong{font-size:25px;font-variant-numeric:tabular-nums;color:var(--accent)}
+.platform-stat-card span{font-size:11px;color:var(--muted)}
+.install-steps{padding-left:22px;display:flex;flex-direction:column;gap:13px;font-size:14px;line-height:1.45}
+.install-steps li::marker{color:var(--accent);font-weight:800}
+body[data-accent="blue"]{--accent:#4d8ee8}
+body[data-accent="teal"]{--accent:#24a69a}
+body[data-accent="rose"]{--accent:#df7293}
+body[data-accent="violet"]{--accent:#9a8cff}
+body[data-text-size="large"]{font-size:17px}
+body[data-text-size="large"] .auth-copy,body[data-text-size="large"] .muted,body[data-text-size="large"] .event-meta{font-size:14px}
+body.compact-ui .panel{padding:12px}
+body.compact-ui .shell{gap:9px}
+body.compact-ui .main-tabs{margin-top:10px;margin-bottom:8px}
+body.compact-ui .lesson,body.compact-ui .event-card,body.compact-ui .note-card{padding:8px}
+.primary-btn{background:var(--accent,#7464c4)}
