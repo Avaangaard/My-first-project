@@ -12,6 +12,7 @@
     history: "История",
     management: "Управление",
     profile: "Мой профиль",
+    optimization: "Оптимизация",
     controlCenter: "Центр управления"
   };
   let userKey = "guest";
