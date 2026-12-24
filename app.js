@@ -136,7 +136,7 @@ setExtraTabsExpanded(localStorage.getItem(scopedKey("extraTabsExpanded"))==="1")
 function registerExtraTab(button){const nav=document.querySelector("#extraTabsNav");nav.append(button);extraTabsEmpty.hidden=nav.children.length>0;}
 let activeClassGroupId=null, classChatChannel=null;
 const extraTabDefs=[
- ["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"],
+ ["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"],["holidays","☼","Праздники и каникулы"],
  ["history","↺","История"],["management","⚙","Управление"],["profile","◉","Мой профиль"],["optimization","⌁","Оптимизация"]
 ];
 function setupExtraTabs(){
