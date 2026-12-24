@@ -381,8 +381,8 @@ async function loadAdminClasses(){
   const inviteInfo=document.createElement("small");inviteInfo.textContent="Ссылка доступна только главному администратору на этом устройстве.";
   const inviteLink=document.createElement("input");inviteLink.readOnly=true;inviteLink.hidden=true;
   const copyBtn=document.createElement("button");copyBtn.className="ghost";copyBtn.type="button";copyBtn.textContent="Копировать";copyBtn.hidden=true;
-  const saved=readStore("calendarAdminInvite_"+group.id,null);
-  if(saved?.link){inviteLink.value=saved.link;inviteLink.hidden=false;copyBtn.hidden=false;inviteInfo.textContent="Приглашение сохранено на этом устройстве.";}
+  const saved=readStore("calendarAdminInvite_"+group.id,group.id===1?readStore("calendarOwnerInvite_"+currentUser.id,null):null);
+  if(saved?.link){saveStore("calendarAdminInvite_"+group.id,saved);inviteLink.value=saved.link;inviteLink.hidden=false;copyBtn.hidden=false;inviteInfo.textContent="Приглашение сохранено на этом устройстве.";}
   inviteBtn.onclick=async()=>{
    if(!window.confirm("Создать новый код для класса "+group.class_name+"? Старое приглашение перестанет работать."))return;
    inviteBtn.disabled=true;
