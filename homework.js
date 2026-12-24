@@ -2,6 +2,8 @@
   "use strict";
   let homeworkCache = [];
   let completedHomework = new Set();
+  let homeworkChannel = null;
+  let homeworkChannelGroup = null;
   const $ = id => document.getElementById(id);
   const el = (tag, cls, value) => {
     const node = document.createElement(tag);
@@ -24,6 +26,8 @@
     return "upcoming";
   };
   function renderHomework() {
+    const form = $("homeworkForm");
+    if (form) form.hidden = !currentUser || !activeClassGroupId;
     const host = $("homeworkList");
     if (!host) return;
     host.replaceChildren();
@@ -114,6 +118,13 @@
     }
     renderHomework();
     renderDashboard();
+    if (homeworkChannelGroup !== activeClassGroupId) {
+      if (homeworkChannel) client.removeChannel(homeworkChannel);
+      homeworkChannelGroup = activeClassGroupId;
+      homeworkChannel = client.channel("class-homework-" + activeClassGroupId)
+        .on("postgres_changes", { event: "*", schema: "public", table: "class_homework", filter: "group_id=eq." + activeClassGroupId }, () => loadClassHomework())
+        .subscribe();
+    }
   }
   function renderDashboard() {
     const view = $("dashboardView");
