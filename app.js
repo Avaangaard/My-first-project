@@ -453,6 +453,9 @@ db.channel("my-schedule-live").on("postgres_changes",{event:"*",schema:"public",
 db.channel("calendar-live").on("postgres_changes",{event:"*",schema:"public",table:"schedule_events"},()=>loadCloudEvents()).subscribe();
 
 async function getProfile(user){const {data,error}=await db.from("user_profiles").select("*").eq("user_id",user.id).maybeSingle();if(error)throw error;return data;}
+async function checkMyAppAccess(){const {data,error}=await db.rpc("check_my_app_access");if(error){console.error("Проверка доступа не удалась",error);return null;}return data===true;}
+async function lockOutBlockedUser(){await db.auth.signOut();currentUser=null;userProfile=null;activeClassGroupId=null;document.querySelector("#appShell").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#authGate").hidden=false;document.querySelector("#authMessage").textContent="Доступ к приложению отключён создателем. Если это ошибка, обратись к владельцу приложения.";}
+
 async function loadClassAccess(){
  const panel=document.querySelector("#classAccessPanel");
  if(!currentUser||!navigator.onLine){panel.hidden=true;activeClassGroupId=null;return;}
@@ -498,6 +501,7 @@ async function loadPlatformRoles(){
   }
   list.append(row);
  });
+ renderPlatformAccessUsers(data);
  form.onsubmit=async e=>{
   e.preventDefault();const userId=userSelect.value,role=document.querySelector("#platformRoleChoice").value,msg=document.querySelector("#platformRoleMessage");
   if(!userId){msg.textContent="Сначала выбери пользователя.";return;}
@@ -506,6 +510,44 @@ async function loadPlatformRoles(){
   if(error){msg.textContent="Не удалось изменить роль: "+error.message;return;}
   msg.textContent="Роль успешно обновлена.";await loadPlatformRoles();
  };
+}
+function renderPlatformAccessUsers(users){
+ const host=document.querySelector("#platformUserAccessList"),search=document.querySelector("#platformUserSearch"),msg=document.querySelector("#platformUserAccessMessage");
+ if(!host)return;
+ const creator=currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5";
+ const roleNames={creator:"Создатель",admin:"Администратор",moderator:"Модератор",user:"Участник"};
+ const draw=()=>{
+  const term=(search?.value||"").trim().toLocaleLowerCase("ru-RU");
+  const filtered=(users||[]).filter(u=>[u.display_name,u.email,u.class_name].some(v=>String(v||"").toLocaleLowerCase("ru-RU").includes(term)));
+  host.innerHTML="";
+  if(!filtered.length){host.innerHTML='<div class="empty">Пользователи не найдены.</div>';return;}
+  filtered.forEach(u=>{
+   const row=document.createElement("article");row.className="platform-user-row";
+   const main=document.createElement("div");main.className="platform-user-main";
+   const name=document.createElement("strong");name.textContent=u.display_name||"Пользователь";
+   const email=document.createElement("small");email.textContent=u.email||"Без электронной почты";
+   const details=document.createElement("small");details.textContent=[u.class_name||"Класс не указан",roleNames[u.role]||"Участник",u.email_confirmed?"Почта подтверждена":"Почта не подтверждена"].join(" · ");
+   const status=document.createElement("span");status.className="platform-user-status"+(u.is_blocked?" blocked":"");status.textContent=u.is_blocked?"Доступ отключён":"Доступ активен";
+   main.append(name,email,details,status);row.append(main);
+   const created=document.createElement("small");created.className="platform-user-date";created.textContent="Регистрация: "+(u.created_at?new Date(u.created_at).toLocaleDateString("ru-RU"):"—");row.append(created);
+   if(creator&&u.role!=="creator"&&u.user_id!==currentUser.id){
+    const action=document.createElement("button");action.type="button";action.className=u.is_blocked?"ghost":"delete-btn platform-user-action";action.textContent=u.is_blocked?"Вернуть доступ":"Убрать из приложения";
+    action.onclick=async()=>{
+     const verb=u.is_blocked?"вернуть доступ пользователю":"отключить пользователя";
+     if(!window.confirm("Ты действительно хочешь "+verb+" "+(u.email||u.display_name)+"?"))return;
+     action.disabled=true;if(msg)msg.textContent="Обновляю доступ…";
+     const {error}=await db.rpc("admin_set_user_access",{p_user_id:u.user_id,p_blocked:!u.is_blocked,p_reason:u.is_blocked?null:"Отключено создателем приложения"});
+     if(error){action.disabled=false;if(msg)msg.textContent="Не удалось изменить доступ: "+error.message;return;}
+     if(msg)msg.textContent=u.is_blocked?"Доступ восстановлен.":"Пользователь отключён от приложения.";
+     await loadPlatformRoles();
+    };
+    row.append(action);
+   }
+   host.append(row);
+  });
+ };
+ if(search&&!search.dataset.bound){search.addEventListener("input",draw);search.dataset.bound="1";}
+ draw();
 }
 async function loadAdminClasses(){
  const host=document.querySelector("#adminClassList");
@@ -666,7 +708,7 @@ document.querySelector("#joinClassForm").onsubmit=async e=>{
 async function ensurePersonalSchedule(profile){if(!currentUser||profile?.schedule_mode!=="personal"||profile.class_name?.trim()!=="10А"||profile.schedule_template_copied_at)return profile;const existing=await db.from("user_schedule_entries").select("id").limit(1);if(existing.error)throw existing.error;if(existing.data?.length){const marked=await db.from("user_profiles").update({schedule_template_copied_at:new Date().toISOString()}).eq("user_id",currentUser.id).select().single();if(marked.error)throw marked.error;return marked.data;}const source=await db.from("schedule_entries").select("lesson_date,lesson_number,subject,room,start_time,end_time,status,note").eq("class_name","10А").order("lesson_date").order("lesson_number");if(source.error)throw source.error;if(!source.data?.length)throw new Error("Общий шаблон расписания 10А пока пуст.");const copied=await db.from("user_schedule_entries").insert(source.data);if(copied.error)throw copied.error;const marked=await db.from("user_profiles").update({schedule_template_copied_at:new Date().toISOString()}).eq("user_id",currentUser.id).select().single();if(marked.error)throw marked.error;return marked.data;}
 async function enterApp(user,profile){currentUser=user;if(user&&profile)saveStore("profileCache_"+user.id,profile);try{profile=await ensurePersonalSchedule(profile);}catch(error){console.error(error);document.querySelector("#setupMessage").textContent="Не удалось подготовить личную копию расписания: "+error.message;}userProfile=profile;localEvents=readStore(scopedKey("schoolCalendarEvents"),[]);notes=readStore(scopedKey("schoolCalendarNotes"),[]);document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#appShell").hidden=false;document.querySelector("#accountLabel").textContent=user?(profile.display_name||user.email)+" · "+(profile.class_name==="10А"?"10А · личная версия":profile.class_name):"Гостевой режим · 10А";document.querySelector("#profileOpen").textContent="⚙ "+(user?(profile.display_name||"Профиль"):"Гость");const personal=!!user&&profile?.schedule_mode==="personal";document.querySelector("h1 span").textContent=personal?profile.class_name:"10А";document.title="Календарь · "+(personal?profile.class_name:"10А");document.querySelector("#addLessonOpen").hidden=!personal;document.querySelector(".bell-panel").hidden=personal;document.querySelector("#lessonForm").hidden=true;renderDays();updateOfflineUi();await loadSchedule();await loadCloudEvents();renderNotes();await loadClassAccess();setupExtraTabs();}
 function showSetup(user){currentUser=user;document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=false;document.querySelector("#appShell").hidden=true;document.querySelector("#profileName").value=user.user_metadata?.display_name||"";}
-async function authAction(mode){const email=document.querySelector("#authEmail").value.trim(),password=document.querySelector("#authPassword").value,msg=document.querySelector("#authMessage");if(!email||password.length<8){msg.textContent="Укажи почту и пароль не короче 8 символов.";return;}msg.textContent="Подождите…";const r=mode==="signup"?await db.auth.signUp({email,password,options:{emailRedirectTo:"https://avaangaard.github.io/My-first-project/"}}):await db.auth.signInWithPassword({email,password});if(r.error){msg.textContent=r.error.message;return;}if(mode==="signup"&&!r.data.session){msg.textContent="Проверь почту и подтверди регистрацию, затем войди.";return;}const u=r.data.user;if(!u){msg.textContent="Не удалось получить аккаунт.";return;}try{const p=await getProfile(u);if(p)await enterApp(u,p);else showSetup(u);}catch(e){msg.textContent=e.message;}}
+async function authAction(mode){const email=document.querySelector("#authEmail").value.trim(),password=document.querySelector("#authPassword").value,msg=document.querySelector("#authMessage");if(!email||password.length<8){msg.textContent="Укажи почту и пароль не короче 8 символов.";return;}msg.textContent="Подождите…";const r=mode==="signup"?await db.auth.signUp({email,password,options:{emailRedirectTo:"https://avaangaard.github.io/My-first-project/"}}):await db.auth.signInWithPassword({email,password});if(r.error){msg.textContent=r.error.message;return;}if(mode==="signup"&&!r.data.session){msg.textContent="Проверь почту и подтверди регистрацию, затем войди.";return;}const u=r.data.user;if(!u){msg.textContent="Не удалось получить аккаунт.";return;}const allowed=await checkMyAppAccess();if(allowed===false){await db.auth.signOut();msg.textContent="Доступ к приложению отключён создателем. Обратись к владельцу приложения.";return;}if(allowed===null){msg.textContent="Не удалось проверить доступ. Попробуй ещё раз.";return;}try{const p=await getProfile(u);if(p)await enterApp(u,p);else showSetup(u);}catch(e){msg.textContent=e.message;}}
 document.querySelector("#signInBtn").onclick=()=>authAction("signin");document.querySelector("#signUpBtn").onclick=()=>authAction("signup");
 
 document.querySelector("#setupForm").onsubmit=async e=>{
@@ -693,7 +735,7 @@ document.querySelector("#copyAppLink").onclick=async()=>{const field=document.qu
 document.querySelector("#settingsReload").onclick=async()=>{const button=document.querySelector("#settingsReload");button.disabled=true;button.textContent="Проверяю обновления…";try{if("serviceWorker"in navigator){const registration=await navigator.serviceWorker.getRegistration("./");if(registration){await registration.update();if(registration.waiting)registration.waiting.postMessage({type:"SKIP_WAITING"});}}}catch(error){console.warn(error);}window.location.reload();};
 document.querySelector("#settingsSignOut").onclick=async()=>{if(currentUser)await db.auth.signOut();currentUser=null;userProfile=null;closeProfileSettings();document.querySelector("#appShell").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#authGate").hidden=false;};
 db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){currentUser=null;userProfile=null;}});
-async function boot(){const {data:{session}}=await db.auth.getSession();if(session?.user){try{const p=await getProfile(session.user);if(p)await enterApp(session.user,p);else showSetup(session.user);}catch(e){const cached=readStore("profileCache_"+session.user.id,null);if(cached)await enterApp(session.user,cached);else document.querySelector("#authMessage").textContent="Нет соединения. Для первого входа на этом устройстве нужен интернет.";}}}
+async function boot(){const {data:{session}}=await db.auth.getSession();if(session?.user){const allowed=await checkMyAppAccess();if(allowed===false){await lockOutBlockedUser();return;}if(allowed===null){document.querySelector("#authMessage").textContent="Не удалось проверить доступ к приложению. Подключись к интернету и перезагрузи страницу.";return;}try{const p=await getProfile(session.user);if(p)await enterApp(session.user,p);else showSetup(session.user);}catch(e){const cached=readStore("profileCache_"+session.user.id,null);if(cached)await enterApp(session.user,cached);else document.querySelector("#authMessage").textContent="Нет соединения. Для первого входа на этом устройстве нужен интернет.";}}}
 
-tick();setInterval(tick,1000);setInterval(renderLessons,30000);window.addEventListener("online",()=>{updateOfflineUi();if(!document.querySelector("#appShell").hidden){loadSchedule();loadCloudEvents();loadClassAccess();}});window.addEventListener("offline",()=>{updateOfflineUi();loadSchedule();loadCloudEvents();});renderDays();renderBells();renderCalendar();renderSelectedEvents();renderNotes();setupExtraTabs();scheduleSmartNotifications();boot();
+tick();setInterval(tick,1000);setInterval(renderLessons,30000);setInterval(async()=>{if(currentUser){const allowed=await checkMyAppAccess();if(allowed===false)await lockOutBlockedUser();}},30000);window.addEventListener("online",()=>{updateOfflineUi();if(!document.querySelector("#appShell").hidden){loadSchedule();loadCloudEvents();loadClassAccess();}});window.addEventListener("offline",()=>{updateOfflineUi();loadSchedule();loadCloudEvents();});renderDays();renderBells();renderCalendar();renderSelectedEvents();renderNotes();setupExtraTabs();scheduleSmartNotifications();boot();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>scheduleNotifications()).catch(console.warn));
