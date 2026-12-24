@@ -195,7 +195,8 @@ async function sendPlatformAnnouncement(e){
  if(error){status.textContent="Не удалось отправить: "+error.message;return;}
  status.textContent="Объявление отправлено. Получателей: "+data+".";document.querySelector("#platformAnnouncementForm").reset();await loadPlatformActivity();
 }
-\nfunction setExtraStatus(id,msg){const el=document.querySelector("#"+id);if(el)el.textContent=msg;}
+
+function setExtraStatus(id,msg){const el=document.querySelector("#"+id);if(el)el.textContent=msg;}
 function renderProfileSummary(){
  const host=document.querySelector("#profileSummary");if(!host)return;host.innerHTML="";
  const rows=[["Имя",userProfile?.display_name||"Не указано"],["Класс",userProfile?.class_name||"Не указан"],["Почта",currentUser?.email||"Гостевой режим"]];
