@@ -72,7 +72,8 @@
         <details id="weeklyStatsDetails" class="stats-box"><summary class="stats-summary"><span><span class="eyebrow">НЕДЕЛЬНАЯ СТАТИСТИКА</span><strong>Статистика предметов</strong></span><span class="stats-chevron" aria-hidden="true">⌄</span></summary><div id="weekStats" class="week-stats">Загружаю…</div></details>
       </section>
 
-      <section class="panel feature-panel">
+      <details class="feature-group"><summary><span>Импорт расписания</span><span class="feature-chevron">⌄</span></summary>
+<section class="panel feature-panel">
         <div class="panel-head"><div><div class="eyebrow">ИМПОРТ ПО ФОТО</div><h2>Распознать расписание</h2></div></div>
         <p class="auth-copy">Выбери фото или скриншот расписания. После распознавания проверь текст и приведи строки к формату: Пн | 1 | Математика | 08:00-08:40 | 101.</p>
         <label class="upload-label">Фото расписания<input id="schedulePhoto" type="file" accept="image/*" capture="environment"></label>
@@ -81,20 +82,28 @@
         <div class="form-actions"><button id="ocrImport" class="primary-btn" type="button" disabled>Импортировать уроки</button></div>
         <div id="ocrStatus" class="auth-message">Загрузи изображение, чтобы начать.</div>
       </section>
-      <section class="panel feature-panel">
+</details>
+      <details class="feature-group"><summary><span>Уведомления об уроках</span><span class="feature-chevron">⌄</span></summary>
+<section class="panel feature-panel">
         <div class="panel-head"><div><div class="eyebrow">АВТОМАТИЧЕСКИЕ НАПОМИНАНИЯ</div><h2>Умные уведомления</h2></div></div>
         <p class="auth-copy">Напоминания за 10 минут до урока и личного события. Работают, пока приложение открыто; разреши уведомления в браузере.</p>
         <div class="form-actions"><button id="enableSmartNotifications" class="primary-btn" type="button">Включить</button><button id="disableSmartNotifications" class="ghost" type="button">Выключить</button></div>
         <div id="smartNotificationStatus" class="auth-message">Настройка действует только для этого аккаунта на этом устройстве.</div>
       </section>
-      <section class="panel feature-panel">
+</details>
+      <details class="feature-group"><summary><span>История расписания</span><span class="feature-chevron">⌄</span></summary>
+<section class="panel feature-panel">
         <div class="panel-head"><div><div class="eyebrow">ЖУРНАЛ</div><h2>История изменений</h2></div><button id="refreshHistory" class="ghost" type="button">Обновить</button></div>
         <div id="historyList" class="history-list">Загрузка истории…</div>
       </section>
-      <section class="panel bell-panel"><div class="panel-head"><div><div class="eyebrow">ПЕРВАЯ СМЕНА</div><h2>Звонки</h2></div></div><div id="bells" class="bells"></div></section>
+</details>
+      <details class="feature-group"><summary><span>Расписание звонков</span><span class="feature-chevron">⌄</span></summary>
+<section class="panel bell-panel"><div class="panel-head"><div><div class="eyebrow">ПЕРВАЯ СМЕНА</div><h2>Звонки</h2></div></div><div id="bells" class="bells"></div></section>
+</details>
     </section>
     <section id="notesView" class="tab-view" hidden>
-      <section class="panel">
+      <details class="feature-group"><summary><span>Создать заметку</span><span class="feature-chevron">⌄</span></summary>
+<section class="panel">
         <div class="panel-head"><div><div class="eyebrow">ЛИЧНЫЕ ЗАПИСИ</div><h2>Новая заметка</h2></div></div>
         <form id="noteForm" class="inline-form">
           <label>Заголовок<input id="noteTitle" maxlength="80" required placeholder="Например, домашнее задание"/></label>
@@ -102,6 +111,7 @@
           <button class="primary-btn" type="submit">Добавить заметку</button>
         </form>
       </section>
+</details>
       <section class="panel"><div class="panel-head"><h2>Мои заметки</h2></div><div id="notesList" class="notes-list"></div></section>
     </section>
 
