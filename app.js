@@ -105,6 +105,7 @@ function restoreOwnerInvite(){
 }
 function tick(){const d=new Date();document.querySelector("#clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});document.querySelector("#today").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});renderNextLesson();}
 function activateTab(name){
+ if(!["calendar","schedule","notes"].includes(name))setExtraTabsExpanded(false);
  const all=["calendar","schedule","notes","chat","members","notifications","holidays","history","management","profile","controlCenter"];
  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
  all.forEach(t=>{const view=document.querySelector("#"+t+"View");if(view)view.hidden=t!==name;});
@@ -123,7 +124,7 @@ document.querySelectorAll(".tab-btn").forEach(b=>b.addEventListener("click",()=>
 const extraTabsToggle=document.querySelector("#extraTabsToggle");
 const extraTabsPanel=document.querySelector("#extraTabsPanel");
 const extraTabsEmpty=document.querySelector("#extraTabsEmpty");
-function setExtraTabsExpanded(expanded){extraTabsPanel.hidden=!expanded;extraTabsToggle.setAttribute("aria-expanded",String(expanded));document.querySelector("#extraTabsChevron").textContent=expanded?"⌃":"⌄";localStorage.setItem("extraTabsExpanded",expanded?"1":"0");}
+function setExtraTabsExpanded(expanded){extraTabsPanel.hidden=!expanded;extraTabsToggle.setAttribute("aria-expanded",String(expanded));document.querySelector("#extraTabsChevron").textContent=expanded?"⌃":"⌄";extraTabsToggle.classList.toggle("is-open",expanded);localStorage.setItem("extraTabsExpanded",expanded?"1":"0");}
 extraTabsToggle.addEventListener("click",()=>setExtraTabsExpanded(extraTabsPanel.hidden));
 setExtraTabsExpanded(localStorage.getItem("extraTabsExpanded")==="1");
 function registerExtraTab(button){const nav=document.querySelector("#extraTabsNav");nav.append(button);extraTabsEmpty.hidden=nav.children.length>0;}
@@ -134,10 +135,10 @@ const extraTabDefs=[
 ];
 function setupExtraTabs(){
  const nav=document.querySelector("#extraTabsNav");nav.innerHTML="";
- extraTabDefs.forEach(([key,icon,label])=>{const b=document.createElement("button");b.type="button";b.className="tab-btn";b.dataset.tab=key;b.innerHTML="<span>"+icon+"</span>"+label;b.addEventListener("click",()=>activateTab(key));registerExtraTab(b);});
+ const tabs=[...extraTabDefs];if(currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5")tabs.push(["controlCenter","⌘","Центр управления"]);tabs.forEach(([key,icon,label])=>{const b=document.createElement("button");b.type="button";b.className="tab-btn";b.dataset.tab=key;b.innerHTML="<span>"+icon+"</span>"+label;b.addEventListener("click",()=>activateTab(key));registerExtraTab(b);});
  document.querySelector("#classAccessPanel")?.setAttribute("data-management-panel","true");
  const creator=currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5";
- if(creator){const ga=document.querySelector("#globalAdminArea"),target=document.querySelector("#controlCenterContent");if(ga&&target&&!target.contains(ga))target.append(ga);document.querySelector("#controlCenterOpen").hidden=false;}
+ if(creator){const ga=document.querySelector("#globalAdminArea"),target=document.querySelector("#controlCenterContent");if(ga&&target&&!target.contains(ga))target.append(ga);}
  const manage=document.querySelector("#managementView");const access=document.querySelector("#classAccessPanel");
  if(manage&&access&&!manage.contains(access))manage.append(access);
  const history=document.querySelector("#historyView");const journal=document.querySelector("#refreshHistory")?.closest(".panel");
@@ -146,7 +147,7 @@ function setupExtraTabs(){
  document.querySelector("#openClassManagement")?.addEventListener("click",()=>{const p=document.querySelector("#classAccessPanel");if(p){p.hidden=false;p.scrollIntoView({behavior:"smooth",block:"start"});}});
  document.querySelector("#openProfileFromTab")?.addEventListener("click",()=>document.querySelector("#profileOpen").click());
  document.querySelector("#refreshClassNotifications")?.addEventListener("click",loadClassNotifications);
- document.querySelector("#controlCenterOpen")?.addEventListener("click",()=>activateTab("controlCenter"));
+ 
  document.querySelector("#controlCenterClose")?.addEventListener("click",()=>activateTab("calendar"));
  document.querySelector("#controlCenterRefresh")?.addEventListener("click",()=>loadPlatformRoles());
  document.querySelector("#refreshPlatformActivity")?.addEventListener("click",loadPlatformActivity);
@@ -532,7 +533,7 @@ async function loadClassAccess(){
  if(adminError){document.querySelector("#classRoleLabel").textContent="Проверка прав не удалась";return;}
  const isCreator=currentUser.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5";
  document.querySelector("#globalAdminArea").hidden=!isAdmin;
- document.querySelector("#controlCenterOpen").hidden=!isCreator;
+ 
  if(isCreator){const ga=document.querySelector("#globalAdminArea"),target=document.querySelector("#controlCenterContent");if(ga&&target&&!target.contains(ga))target.append(ga);panel.hidden=true;}
  document.querySelector("#ownerClassArea").hidden=true;
  document.querySelector("#joinClassArea").hidden=isAdmin;
