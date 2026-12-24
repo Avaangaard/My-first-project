@@ -57,7 +57,7 @@ const schoolBreaks=[
 ];
 let selected=new Date();selected.setHours(0,0,0,0);
 let monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);
-let entries=[],cloudEvents=[];
+let entries=[],cloudEvents=[],personalEvents=[],currentUser=null,userProfile=null;
 let localEvents=readStore("schoolCalendarEvents",[]);
 let notes=readStore("schoolCalendarNotes",[]);
 let reminderTimers=[];
@@ -124,13 +124,14 @@ function renderBells(){
 }
 async function loadSchedule(){
  document.querySelector("#cloudState").textContent="Синхронизация…";const start=new Date(selected);start.setDate(start.getDate()-((start.getDay()+6)%7));const end=new Date(start);end.setDate(end.getDate()+6);
- const {data,error}=await db.from("schedule_entries").select("*").eq("class_name","10А").gte("lesson_date",iso(start)).lte("lesson_date",iso(end)).order("lesson_date").order("lesson_number");
+ const {data,error}=await (currentUser&&userProfile?.schedule_mode==="personal"?db.from("user_schedule_entries").select("*").gte("lesson_date",iso(start)).lte("lesson_date",iso(end)).order("lesson_date").order("lesson_number"):db.from("schedule_entries").select("*").eq("class_name","10А").gte("lesson_date",iso(start)).lte("lesson_date",iso(end)).order("lesson_date").order("lesson_number"));
  if(error){document.querySelector("#cloudState").textContent="Ошибка соединения";console.error(error);return;}entries=data||[];document.querySelector("#cloudState").textContent="Обновлено из облака";renderLessons();
 }
 async function loadCloudEvents(){
- const from=new Date(monthCursor.getFullYear(),monthCursor.getMonth(),1);from.setDate(1);const to=new Date(from.getFullYear(),from.getMonth()+2,0);
- const {data,error}=await db.from("schedule_events").select("*").eq("class_name","10А").gte("event_date",iso(from)).lte("event_date",iso(to)).order("event_date");
- if(error){console.warn("Не удалось загрузить облачные события",error);return;}cloudEvents=data||[];renderCalendar();renderSelectedEvents();
+ const from=new Date(monthCursor.getFullYear(),monthCursor.getMonth(),1);const to=new Date(from.getFullYear(),from.getMonth()+2,0);cloudEvents=[];personalEvents=[];
+ if(!currentUser||userProfile?.schedule_mode==="shared_10a"){const r=await db.from("schedule_events").select("*").eq("class_name","10А").gte("event_date",iso(from)).lte("event_date",iso(to)).order("event_date");if(!r.error)cloudEvents=r.data||[];}
+ if(currentUser){const r=await db.from("user_calendar_events").select("*").gte("event_date",iso(from)).lte("event_date",iso(to)).order("event_date");if(!r.error)personalEvents=r.data||[];}
+ renderCalendar();renderSelectedEvents();
 }
 function dateKeyParts(date){return iso(date).slice(5);}
 function staticEventsForDate(date){
@@ -144,8 +145,9 @@ function staticEventsForDate(date){
 function allEventsForDate(date){
  const key=iso(date);
  const remote=cloudEvents.filter(x=>x.event_date===key).map(x=>({title:x.title,note:x.note,start_time:x.start_time,kind:"plan",source:"cloud"}));
+ const personal=personalEvents.filter(x=>x.event_date===key).map(x=>({id:x.id,title:x.title,note:x.note,start_time:x.start_time,kind:"plan",source:"personal"}));
  const local=localEvents.filter(x=>x.date===key).map(x=>({...x,kind:"plan",source:"local"}));
- return [...staticEventsForDate(date),...remote,...local];
+ return [...staticEventsForDate(date),...remote,...personal,...local];
 }
 function renderCalendar(){
  const y=monthCursor.getFullYear(),m=monthCursor.getMonth();document.querySelector("#monthLabel").textContent=monthNames[m]+" "+y;
@@ -162,7 +164,7 @@ function renderSelectedEvents(){
  const title=document.querySelector("#calendarDayTitle");title.textContent=selected.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  const host=document.querySelector("#selectedEvents");const events=allEventsForDate(selected);host.innerHTML="";
  if(!events.length){host.innerHTML='<div class="empty">На эту дату событий нет.</div>';return;}
- events.forEach(e=>{const card=document.createElement("article");card.className="event-card "+e.kind;const top=document.createElement("div");top.className="event-title";top.textContent=e.title;const tag=document.createElement("span");tag.className="event-tag";tag.textContent=e.kind==="holiday"?"Праздник":e.kind==="memorial"?"Памятная дата":e.kind==="vacation"?"Каникулы":"Мой план";card.append(top,tag);if(e.start_time){const time=document.createElement("div");time.className="event-meta";time.textContent=e.start_time.slice(0,5);card.append(time);}if(e.note){const note=document.createElement("div");note.className="event-meta";note.textContent=e.note;card.append(note);}if(e.source==="local"){const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=()=>{localEvents=localEvents.filter(x=>x.id!==e.id);saveStore("schoolCalendarEvents",localEvents);renderCalendar();renderSelectedEvents();};card.append(del);}host.append(card);});
+ events.forEach(e=>{const card=document.createElement("article");card.className="event-card "+e.kind;const top=document.createElement("div");top.className="event-title";top.textContent=e.title;const tag=document.createElement("span");tag.className="event-tag";tag.textContent=e.kind==="holiday"?"Праздник":e.kind==="memorial"?"Памятная дата":e.kind==="vacation"?"Каникулы":"Мой план";card.append(top,tag);if(e.start_time){const time=document.createElement("div");time.className="event-meta";time.textContent=e.start_time.slice(0,5);card.append(time);}if(e.note){const note=document.createElement("div");note.className="event-meta";note.textContent=e.note;card.append(note);}if(e.source==="personal"){const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=async()=>{const {error}=await db.from("user_calendar_events").delete().eq("id",e.id);if(!error)loadCloudEvents();};card.append(del);}if(e.source==="local"){const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=()=>{localEvents=localEvents.filter(x=>x.id!==e.id);saveStore("schoolCalendarEvents",localEvents);renderCalendar();renderSelectedEvents();};card.append(del);}host.append(card);});
 }
 document.querySelector("#monthPrev").onclick=()=>{monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()-1,1);renderCalendar();loadCloudEvents();};
 document.querySelector("#monthNext").onclick=()=>{monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,1);renderCalendar();loadCloudEvents();};
@@ -173,7 +175,7 @@ document.querySelector("#eventForm").onsubmit=async e=>{
  const wantsReminder=document.querySelector("#eventReminder").checked;
  if(wantsReminder&&"Notification"in window&&Notification.permission==="default"){try{await Notification.requestPermission();}catch{}}
  const item={id:Date.now(),title,date:document.querySelector("#eventDate").value,time:document.querySelector("#eventTime").value,note:document.querySelector("#eventNote").value.trim(),reminder:wantsReminder};
- localEvents.push(item);saveStore("schoolCalendarEvents",localEvents);selected=new Date(item.date+"T12:00:00");monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);document.querySelector("#eventForm").reset();document.querySelector("#eventForm").hidden=true;renderCalendar();renderSelectedEvents();scheduleNotifications();
+ if(currentUser){const {error}=await db.from("user_calendar_events").insert({event_date:item.date,title:item.title,start_time:item.time||null,note:item.note||null});if(error){alert("Не удалось сохранить событие: "+error.message);return;}await loadCloudEvents();}else{localEvents.push(item);saveStore("schoolCalendarEvents",localEvents);}selected=new Date(item.date+"T12:00:00");monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);document.querySelector("#eventForm").reset();document.querySelector("#eventForm").hidden=true;renderCalendar();renderSelectedEvents();scheduleNotifications();
 };
 function scheduleNotifications(){
  reminderTimers.forEach(clearTimeout);reminderTimers=[];
@@ -186,11 +188,26 @@ function renderNotes(){
  notes.forEach(n=>{const card=document.createElement("article");card.className="note-card";const title=document.createElement("h3");title.textContent=n.title;const body=document.createElement("p");body.textContent=n.body;const date=document.createElement("small");date.textContent=new Date(n.created).toLocaleDateString("ru-RU");const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=()=>{notes=notes.filter(x=>x.id!==n.id);saveStore("schoolCalendarNotes",notes);renderNotes();};card.append(title,body,date,del);host.append(card);});
 }
 document.querySelector("#todayMode").onclick=()=>{selected=new Date();selected.setHours(0,0,0,0);monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);renderDays();renderCalendar();renderSelectedEvents();loadSchedule();activateTab("schedule");};
+document.querySelector("#addLessonOpen").onclick=()=>{document.querySelector("#lessonForm").hidden=!document.querySelector("#lessonForm").hidden;document.querySelector("#lessonDate").value=iso(selected);};
+document.querySelector("#lessonForm").onsubmit=async e=>{e.preventDefault();const p={lesson_date:document.querySelector("#lessonDate").value,lesson_number:Number(document.querySelector("#lessonNumber").value),subject:document.querySelector("#lessonSubject").value.trim(),room:document.querySelector("#lessonRoom").value.trim()||null,start_time:document.querySelector("#lessonStart").value,end_time:document.querySelector("#lessonEnd").value};if(p.end_time<=p.start_time){document.querySelector("#lessonMessage").textContent="Время окончания должно быть позже начала.";return;}const {error}=await db.from("user_schedule_entries").insert(p);if(error){document.querySelector("#lessonMessage").textContent=error.message;return;}document.querySelector("#lessonForm").reset();document.querySelector("#lessonForm").hidden=true;selected=new Date(p.lesson_date+"T12:00:00");renderDays();await loadSchedule();};
 document.querySelector("#refresh").onclick=loadSchedule;
 document.querySelector("#reloadApp").onclick=async()=>{const button=document.querySelector("#reloadApp");button.disabled=true;button.textContent="Проверяю…";try{if("serviceWorker"in navigator){const registration=await navigator.serviceWorker.getRegistration("./");if(registration){await registration.update();if(registration.waiting)registration.waiting.postMessage({type:"SKIP_WAITING"});}}}catch(error){console.warn(error);}window.location.reload();};
 document.querySelector("#prevWeek").onclick=()=>shiftWeek(-1);
 document.querySelector("#nextWeek").onclick=()=>shiftWeek(1);
-db.channel("schedule-live").on("postgres_changes",{event:"*",schema:"public",table:"schedule_entries"},()=>loadSchedule()).subscribe();
+db.channel("schedule-live").on("postgres_changes",{event:"*",schema:"public",table:"schedule_entries"},()=>{if(!currentUser||userProfile?.schedule_mode==="shared_10a")loadSchedule();}).subscribe();
+db.channel("my-schedule-live").on("postgres_changes",{event:"*",schema:"public",table:"user_schedule_entries"},()=>{if(currentUser&&userProfile?.schedule_mode==="personal")loadSchedule();}).subscribe();
 db.channel("calendar-live").on("postgres_changes",{event:"*",schema:"public",table:"schedule_events"},()=>loadCloudEvents()).subscribe();
-tick();setInterval(tick,1000);setInterval(renderLessons,30000);renderDays();renderBells();renderCalendar();renderSelectedEvents();renderNotes();loadSchedule();loadCloudEvents();scheduleNotifications();
+
+async function getProfile(user){const {data,error}=await db.from("user_profiles").select("*").eq("user_id",user.id).maybeSingle();if(error)throw error;return data;}
+async function enterApp(user,profile){currentUser=user;userProfile=profile;document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#appShell").hidden=false;document.querySelector("#accountLabel").textContent=user?(profile.display_name||user.email)+" · "+profile.class_name:"Гостевой режим · 10А";const personal=!!user&&profile?.schedule_mode==="personal";document.querySelector("#addLessonOpen").hidden=!personal;document.querySelector("#lessonForm").hidden=true;renderDays();await loadSchedule();await loadCloudEvents();renderNotes();}
+function showSetup(user){currentUser=user;document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=false;document.querySelector("#appShell").hidden=true;document.querySelector("#profileName").value=user.user_metadata?.display_name||"";}
+async function authAction(mode){const email=document.querySelector("#authEmail").value.trim(),password=document.querySelector("#authPassword").value,msg=document.querySelector("#authMessage");if(!email||password.length<8){msg.textContent="Укажи почту и пароль не короче 8 символов.";return;}msg.textContent="Подождите…";const r=mode==="signup"?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});if(r.error){msg.textContent=r.error.message;return;}if(mode==="signup"&&!r.data.session){msg.textContent="Проверь почту и подтверди регистрацию, затем войди.";return;}const u=r.data.user;if(!u){msg.textContent="Не удалось получить аккаунт.";return;}try{const p=await getProfile(u);if(p)await enterApp(u,p);else showSetup(u);}catch(e){msg.textContent=e.message;}}
+document.querySelector("#signInBtn").onclick=()=>authAction("signin");document.querySelector("#signUpBtn").onclick=()=>authAction("signup");
+document.querySelector("#guestBtn").onclick=()=>enterApp(null,null);
+document.querySelector("#setupForm").onsubmit=async e=>{e.preventDefault();const p={user_id:currentUser.id,display_name:document.querySelector("#profileName").value.trim(),class_name:document.querySelector("#profileClass").value.trim(),schedule_mode:document.querySelector("#scheduleMode").value};const {data,error}=await db.from("user_profiles").upsert(p).select().single();if(error){document.querySelector("#setupMessage").textContent=error.message;return;}await enterApp(currentUser,data);};
+document.querySelector("#accountButton").onclick=async()=>{if(currentUser){await db.auth.signOut();currentUser=null;userProfile=null;}document.querySelector("#appShell").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#authGate").hidden=false;};
+db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){currentUser=null;userProfile=null;}});
+async function boot(){const {data:{session}}=await db.auth.getSession();if(session?.user){try{const p=await getProfile(session.user);if(p)await enterApp(session.user,p);else showSetup(session.user);}catch(e){document.querySelector("#authMessage").textContent=e.message;}}}
+
+tick();setInterval(tick,1000);setInterval(renderLessons,30000);renderDays();renderBells();renderCalendar();renderSelectedEvents();renderNotes();scheduleNotifications();boot();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>scheduleNotifications()).catch(console.warn));
