@@ -459,11 +459,12 @@ async function loadClassAccess(){
  panel.hidden=false;
  const {data:isAdmin,error:adminError}=await db.rpc("is_app_admin");
  if(adminError){document.querySelector("#classRoleLabel").textContent="Проверка прав не удалась";return;}
+ const isCreator=currentUser.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5";
  document.querySelector("#globalAdminArea").hidden=!isAdmin;
  document.querySelector("#ownerClassArea").hidden=true;
  document.querySelector("#joinClassArea").hidden=isAdmin;
- document.querySelector("#classRoleLabel").textContent=isAdmin?"Главный администратор всех классов":"Участник";
- document.querySelector("#classAccessPanel .panel-head h2").textContent=isAdmin?"Управление приложением":"Класс "+(userProfile?.class_name||"");
+ document.querySelector("#classRoleLabel").textContent=isCreator?"Создатель платформы":isAdmin?"Администратор платформы":"Участник";
+ document.querySelector("#classAccessPanel .panel-head h2").textContent=isCreator?"Панель создателя платформы":isAdmin?"Управление приложением":"Класс "+(userProfile?.class_name||"");
  if(isAdmin){await loadPlatformRoles();const {data:adminMembership}=await db.from("class_members").select("group_id,member_role").eq("user_id",currentUser.id).maybeSingle();activeClassGroupId=adminMembership?.group_id||null;await loadAdminClasses();return;}
  const {data:membership,error}=await db.from("class_members").select("group_id,member_role").eq("user_id",currentUser.id).maybeSingle();
  if(error){document.querySelector("#classRoleLabel").textContent="Проверка доступа не удалась";return;}
