@@ -11,14 +11,51 @@
   <main class="shell">
     <header><div><div class="eyebrow">SCHOOL SCHEDULE</div><h1>Расписание <span>10А</span></h1></div><div class="live"><i></i> Облако</div></header>
     <section class="clock-card"><div><div id="today" class="muted">Загрузка даты…</div><div id="clock" class="clock">--:--</div></div><div class="cloud-state" id="cloudState">Подключение…</div></section>
-    <div class="week-nav"><button id="prevWeek" class="week-btn" aria-label="Предыдущая неделя">‹</button><span id="weekLabel"></span><button id="nextWeek" class="week-btn" aria-label="Следующая неделя">›</button></div>
-    <nav id="days" class="days" aria-label="Дни недели"></nav>
-    <section class="panel">
-      <div class="panel-head"><div><div class="eyebrow">ПЛАН НА ДЕНЬ</div><h2 id="dayTitle">Сегодня</h2></div><div class="panel-actions"><button id="refresh" class="ghost">↻ Обновить</button><button id="reloadApp" class="ghost">⟳ Перезагрузить приложение</button></div></div>
-      <div id="lessons" class="lessons"><div class="empty">Загружаю расписание…</div></div>
+    <nav class="main-tabs" aria-label="Разделы приложения">
+      <button class="tab-btn active" data-tab="calendar"><span>▦</span>Календарь</button>
+      <button class="tab-btn" data-tab="schedule"><span>▤</span>Расписание</button>
+      <button class="tab-btn" data-tab="notes"><span>✎</span>Заметки</button>
+    </nav>
+    <section id="calendarView" class="tab-view">
+      <section class="panel calendar-panel">
+        <div class="month-head"><button id="monthPrev" class="week-btn" aria-label="Предыдущий месяц">‹</button><h2 id="monthLabel">Месяц</h2><button id="monthNext" class="week-btn" aria-label="Следующий месяц">›</button></div>
+        <div class="calendar-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+        <div id="monthGrid" class="month-grid"></div>
+        <div class="calendar-legend"><span><i class="dot holiday-dot"></i>Праздники</span><span><i class="dot vacation-dot"></i>Каникулы</span><span><i class="dot plan-dot"></i>Мои планы</span></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head"><div><div class="eyebrow">ВЫБРАННАЯ ДАТА</div><h2 id="calendarDayTitle">Сегодня</h2></div><button id="addEventOpen" class="ghost">＋ Событие</button></div>
+        <div id="selectedEvents" class="event-list"></div>
+        <form id="eventForm" class="inline-form" hidden>
+          <label>Название события<input id="eventTitle" maxlength="80" required placeholder="Например, встреча"/></label>
+          <div class="form-row"><label>Дата<input id="eventDate" type="date" required/></label><label>Время<input id="eventTime" type="time"/></label></div>
+          <label>Заметка<textarea id="eventNote" rows="2" maxlength="400" placeholder="Подробности (необязательно)"></textarea></label>
+          <label class="check-line"><input id="eventReminder" type="checkbox"/> Напомнить за 10 минут, если приложение открыто</label>
+          <div class="form-actions"><button class="ghost" type="button" id="eventCancel">Отмена</button><button class="primary-btn" type="submit">Сохранить</button></div>
+        </form>
+      </section>
     </section>
-    <section class="panel bell-panel"><div class="panel-head"><div><div class="eyebrow">ПЕРВАЯ СМЕНА</div><h2>Звонки</h2></div></div><div id="bells" class="bells"></div></section>
-    <footer>Изменения синхронизируются автоматически · 10А</footer>
+    <section id="scheduleView" class="tab-view" hidden>
+      <div class="week-nav"><button id="prevWeek" class="week-btn" aria-label="Предыдущая неделя">‹</button><span id="weekLabel"></span><button id="nextWeek" class="week-btn" aria-label="Следующая неделя">›</button></div>
+      <nav id="days" class="days" aria-label="Дни недели"></nav>
+      <section class="panel">
+        <div class="panel-head"><div><div class="eyebrow">ПЛАН НА ДЕНЬ</div><h2 id="dayTitle">Сегодня</h2></div><div class="panel-actions"><button id="refresh" class="ghost">↻ Обновить</button><button id="reloadApp" class="ghost">⟳ Перезагрузить</button></div></div>
+        <div id="lessons" class="lessons"><div class="empty">Загружаю расписание…</div></div>
+      </section>
+      <section class="panel bell-panel"><div class="panel-head"><div><div class="eyebrow">ПЕРВАЯ СМЕНА</div><h2>Звонки</h2></div></div><div id="bells" class="bells"></div></section>
+    </section>
+    <section id="notesView" class="tab-view" hidden>
+      <section class="panel">
+        <div class="panel-head"><div><div class="eyebrow">ЛИЧНЫЕ ЗАПИСИ</div><h2>Новая заметка</h2></div></div>
+        <form id="noteForm" class="inline-form">
+          <label>Заголовок<input id="noteTitle" maxlength="80" required placeholder="Например, домашнее задание"/></label>
+          <label>Текст<textarea id="noteBody" rows="4" maxlength="2000" required placeholder="Запиши, что нужно запомнить…"></textarea></label>
+          <button class="primary-btn" type="submit">Добавить заметку</button>
+        </form>
+      </section>
+      <section class="panel"><div class="panel-head"><h2>Мои заметки</h2></div><div id="notesList" class="notes-list"></div></section>
+    </section>
+    <footer>Календарь · Расписание 10А · Заметки</footer>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="app.js"></script>
