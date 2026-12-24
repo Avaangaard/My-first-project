@@ -99,3 +99,28 @@ body[data-theme="light"] .chat-messages,body[data-theme="light"] .chat-form text
 body[data-theme="light"] .chat-message,body[data-theme="light"] .member-row,body[data-theme="light"] .notification-row,body[data-theme="light"] .holiday-row{background:#f0f2f8;color:#273044;border-color:#dce1eb}
 body[data-theme="light"] .chat-message.own{background:#e8e3ff;border-color:#d3cafa}
 body[data-theme="light"] .notification-row p{color:#465168}
+
+
+/* Mobile viewport and responsive header fixes */
+html,body{width:100%;max-width:100%;overflow-x:hidden}
+body{background-color:var(--bg)}
+.shell{width:100%;min-width:0;max-width:680px;margin-inline:auto}
+.shell>*{min-width:0;max-width:100%}
+header{flex-wrap:wrap;align-items:flex-start;gap:12px}
+header>div:first-child{min-width:0;flex:1 1 150px}
+.header-actions{min-width:0;max-width:100%;flex-wrap:wrap;justify-content:flex-start}
+.panel-head{flex-wrap:wrap;gap:8px}
+.request-list,.request-card,.class-access-panel,.feature-panel{min-width:0;max-width:100%}
+.request-card>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.owner-invite-row>div,.owner-code-row{min-width:0;flex-wrap:wrap}
+.owner-invite-row input{min-width:0;max-width:100%}
+@media(max-width:560px){
+  .shell{padding-left:16px;padding-right:16px}
+  header{flex-direction:column;align-items:stretch}
+  .header-actions{width:100%;gap:7px}
+  .header-actions>*{max-width:100%}
+  .class-role{white-space:normal}
+  .request-actions{flex-wrap:wrap}
+  .request-actions button{min-width:0}
+  .form-row{grid-template-columns:minmax(0,1fr)}
+}
