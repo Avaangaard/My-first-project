@@ -26,3 +26,31 @@ test("RLS hardening removes the broad permissive policy", () => {
 });
 test("service worker cache version is advanced", () => { assert.match(sw,/school-schedule-calendar-v31/); for(const asset of ["app.js","interface-settings.js","optimization.js","homework.js","premium.css"])assert.ok(sw.includes(asset)); });
 test("auth screen does not promise a non-existent guest mode", () => { assert.doesNotMatch(html,/Можно продолжить как гость/); });
+
+test("School Hub 2.0 adds private learning data and safe chat media", () => {
+ const migration = read("../supabase/migrations/20261225120000_school_hub_2_0_features.sql");
+ const module = read("../school-hub-2.js");
+ assert.match(migration,/personal_grade_entries/);
+ assert.match(migration,/personal_study_sessions/);
+ assert.match(migration,/personal_notes/);
+ assert.match(migration,/class_polls/);
+ assert.match(migration,/class_message_attachments/);
+ assert.match(migration,/enable row level security/);
+ assert.match(migration,/private\.can_access_class/);
+ assert.match(module,/persist|syncQueue/);
+ assert.match(module,/createSignedUrl/);
+ assert.match(module,/MediaRecorder/);
+});
+test("School Hub 2.0 is wired into navigation and accessible UI", () => {
+ const html = read("../index.html");
+ const app = read("../app.js");
+ const sw = read("../sw.js");
+ assert.match(html,/id="school2View"/);
+ assert.match(html,/id="sh20GradeForm"/);
+ assert.match(html,/id="sh20PollForm"/);
+ assert.match(html,/id="sh20VoiceRecord"/);
+ assert.match(app,/\["school2","✦","School Hub 2\.0"\]/);
+ assert.match(app,/schoolhub:notes-synced/);
+ assert.match(sw,/school-schedule-calendar-v32/);
+ assert.match(sw,/school-hub-2\.js/);
+});
