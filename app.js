@@ -64,7 +64,7 @@ let reminderTimers=[];
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 function readStore(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback;}catch{return fallback;}}
 function saveStore(key,value){localStorage.setItem(key,JSON.stringify(value));}
-function tick(){const d=new Date();document.querySelector("#clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});document.querySelector("#today").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});}
+function tick(){const d=new Date();document.querySelector("#clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});document.querySelector("#today").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});renderNextLesson();}
 function activateTab(name){
  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
  ["calendar","schedule","notes"].forEach(t=>document.querySelector("#"+t+"View").hidden=t!==name);
@@ -81,6 +81,33 @@ function renderDays(){
  document.querySelector("#dayTitle").textContent=dayFull[selected.getDay()]+", "+selected.toLocaleDateString("ru-RU",{day:"numeric",month:"long"});
 }
 function shiftWeek(delta){selected=new Date(selected);selected.setDate(selected.getDate()+delta*7);monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);renderDays();loadSchedule();}
+function renderNextLesson(){
+ const host=document.querySelector("#nextLessonName");if(!host)return;
+ const day=iso(selected),now=Date.now();
+ const rows=entries.filter(x=>x.lesson_date===day&&x.status!=="cancelled").sort((a,b)=>a.lesson_number-b.lesson_number);
+ const current=rows.find(x=>now>=new Date(day+"T"+x.start_time).getTime()&&now<new Date(day+"T"+x.end_time).getTime());
+ const next=rows.find(x=>new Date(day+"T"+x.start_time).getTime()>now);
+ const item=current||next;
+ const meta=document.querySelector("#nextLessonMeta"),count=document.querySelector("#nextLessonCountdown");
+ if(!item){host.textContent=iso(new Date())===day?"Уроков больше нет":"Нет уроков на выбранную дату";meta.textContent=iso(new Date())===day?"Можно отдохнуть или заняться делами":"Выбери другой день";count.textContent="";return;}
+ host.textContent=item.subject;
+ meta.textContent=(current?"Сейчас идёт":"Начнётся в "+item.start_time.slice(0,5))+(item.room?" · кабинет "+item.room:"");
+ const target=current?new Date(day+"T"+item.end_time).getTime():new Date(day+"T"+item.start_time).getTime();
+ let seconds=Math.max(0,Math.floor((target-now)/1000));
+ const hh=String(Math.floor(seconds/3600)).padStart(2,"0"),mm=String(Math.floor(seconds%3600/60)).padStart(2,"0"),ss=String(seconds%60).padStart(2,"0");
+ count.textContent=(current?"До конца урока ":"До начала ")+hh+":"+mm+":"+ss;
+}
+function renderWeekStats(){
+ const host=document.querySelector("#weekStats");if(!host)return;
+ const base=new Date(selected);base.setDate(base.getDate()-((base.getDay()+6)%7));const end=new Date(base);end.setDate(end.getDate()+6);
+ const rows=entries.filter(x=>x.lesson_date>=iso(base)&&x.lesson_date<=iso(end)&&x.status!=="cancelled");
+ const counts={};rows.forEach(x=>counts[x.subject]=(counts[x.subject]||0)+1);
+ const sorted=Object.entries(counts).sort((a,b)=>b[1]-a[1]);
+ host.innerHTML="";
+ if(!sorted.length){host.textContent="Пока нет данных за эту неделю.";return;}
+ const max=sorted[0][1];
+ sorted.forEach(([name,n])=>{const line=document.createElement("div");line.className="stat-line";const label=document.createElement("span");label.textContent=name;const bar=document.createElement("i");bar.className="stat-track";const fill=document.createElement("b");fill.style.width=(n/max*100)+"%";bar.append(fill);const value=document.createElement("strong");value.textContent=n;line.append(label,bar,value);host.append(line);});
+}
 function renderLessons(){
  const host=document.querySelector("#lessons");const rows=entries.filter(x=>x.lesson_date===iso(selected)).sort((a,b)=>a.lesson_number-b.lesson_number);host.innerHTML="";
  if(!rows.length){host.innerHTML='<div class="empty">На этот день уроки пока не добавлены.</div>';return;}
@@ -89,6 +116,7 @@ function renderLessons(){
   const el=document.createElement("div");const lessonEnd=new Date(`${x.lesson_date}T${x.end_time}`);const completed=x.status!=="cancelled"&&lessonEnd.getTime()<=Date.now();el.className="lesson"+(x.status==="cancelled"?" cancelled":"")+(completed?" completed":"");
   const n=document.createElement("div");n.className="num";n.textContent=x.lesson_number;const info=document.createElement("div");info.className="info";info.innerHTML=`<div class="subject"></div><div class="meta"></div>${x.status==="cancelled"?'<div class="cancel">УРОК ОТМЕНЁН</div>':""}`;info.querySelector(".subject").textContent=x.subject;info.querySelector(".meta").textContent=x.room?`Кабинет ${x.room}`:"";const time=document.createElement("div");time.className="time";time.textContent=x.start_time.slice(0,5)+"–"+x.end_time.slice(0,5);el.append(n,info,time);host.append(el);
  });
+ renderNextLesson();renderWeekStats();
 }
 function renderBells(){
  const minutes=time=>{const [h,m]=time.split(":").map(Number);return h*60+m;};
@@ -157,6 +185,7 @@ function renderNotes(){
  const host=document.querySelector("#notesList");host.innerHTML="";if(!notes.length){host.innerHTML='<div class="empty">Заметок пока нет. Добавь первую выше.</div>';return;}
  notes.forEach(n=>{const card=document.createElement("article");card.className="note-card";const title=document.createElement("h3");title.textContent=n.title;const body=document.createElement("p");body.textContent=n.body;const date=document.createElement("small");date.textContent=new Date(n.created).toLocaleDateString("ru-RU");const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=()=>{notes=notes.filter(x=>x.id!==n.id);saveStore("schoolCalendarNotes",notes);renderNotes();};card.append(title,body,date,del);host.append(card);});
 }
+document.querySelector("#todayMode").onclick=()=>{selected=new Date();selected.setHours(0,0,0,0);monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);renderDays();renderCalendar();renderSelectedEvents();loadSchedule();activateTab("schedule");};
 document.querySelector("#refresh").onclick=loadSchedule;
 document.querySelector("#reloadApp").onclick=async()=>{const button=document.querySelector("#reloadApp");button.disabled=true;button.textContent="Проверяю…";try{if("serviceWorker"in navigator){const registration=await navigator.serviceWorker.getRegistration("./");if(registration){await registration.update();if(registration.waiting)registration.waiting.postMessage({type:"SKIP_WAITING"});}}}catch(error){console.warn(error);}window.location.reload();};
 document.querySelector("#prevWeek").onclick=()=>shiftWeek(-1);
