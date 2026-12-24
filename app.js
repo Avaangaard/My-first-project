@@ -127,7 +127,7 @@ function renderBells(){
 async function loadSchedule(){
  document.querySelector("#cloudState").textContent="Синхронизация…";const start=new Date(selected);start.setDate(start.getDate()-((start.getDay()+6)%7));const end=new Date(start);end.setDate(end.getDate()+6);
  const {data,error}=await (currentUser&&userProfile?.schedule_mode==="personal"?db.from("user_schedule_entries").select("*").gte("lesson_date",iso(start)).lte("lesson_date",iso(end)).order("lesson_date").order("lesson_number"):db.from("schedule_entries").select("*").eq("class_name","10А").gte("lesson_date",iso(start)).lte("lesson_date",iso(end)).order("lesson_date").order("lesson_number"));
- if(error){document.querySelector("#cloudState").textContent="Ошибка соединения";console.error(error);return;}entries=data||[];document.querySelector("#cloudState").textContent="Обновлено из облака";renderLessons();
+ if(error){document.querySelector("#cloudState").textContent="Ошибка соединения";console.error(error);return;}entries=data||[];document.querySelector("#cloudState").textContent="Обновлено из облака";renderLessons();scheduleSmartNotifications();loadHistory();
 }
 async function loadCloudEvents(){
  const from=new Date(monthCursor.getFullYear(),monthCursor.getMonth(),1);const to=new Date(from.getFullYear(),from.getMonth()+2,0);cloudEvents=[];personalEvents=[];
@@ -179,11 +179,128 @@ document.querySelector("#eventForm").onsubmit=async e=>{
  const item={id:Date.now(),title,date:document.querySelector("#eventDate").value,time:document.querySelector("#eventTime").value,note:document.querySelector("#eventNote").value.trim(),reminder:wantsReminder};
  if(currentUser){const {error}=await db.from("user_calendar_events").insert({event_date:item.date,title:item.title,start_time:item.time||null,note:item.note||null});if(error){alert("Не удалось сохранить событие: "+error.message);return;}await loadCloudEvents();}else{localEvents.push(item);saveStore("schoolCalendarEvents",localEvents);}selected=new Date(item.date+"T12:00:00");monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);document.querySelector("#eventForm").reset();document.querySelector("#eventForm").hidden=true;renderCalendar();renderSelectedEvents();scheduleNotifications();
 };
-function scheduleNotifications(){
- reminderTimers.forEach(clearTimeout);reminderTimers=[];
- if(!("Notification"in window)||Notification.permission!=="granted")return;
- localEvents.forEach(e=>{if(!e.reminder||!e.time)return;const at=new Date(e.date+"T"+e.time).getTime()-10*60*1000,delay=at-Date.now();if(delay>0&&delay<7*24*60*60*1000){const timer=setTimeout(async()=>{const reg=await navigator.serviceWorker?.ready.catch(()=>null);if(reg)reg.showNotification("Напоминание: "+e.title,{body:"Событие скоро начнётся",icon:"./calendar-icon.svg"});else new Notification("Напоминание: "+e.title,{body:"Событие скоро начнётся"});},delay);reminderTimers.push(timer);}});
+
+async function loadHistory(){
+ const host=document.querySelector("#historyList");if(!host)return;
+ if(!currentUser){host.textContent="Войди в аккаунт, чтобы видеть историю.";return;}
+ const {data,error}=await db.from("user_activity_history").select("id,source_table,record_id,operation,old_data,new_data,changed_at").order("changed_at",{ascending:false}).limit(40);
+ if(error){host.textContent="Не удалось загрузить историю: "+error.message;return;}
+ host.innerHTML="";
+ if(!data?.length){host.innerHTML='<div class="empty">Изменений пока нет.</div>';return;}
+ data.forEach(item=>{
+  const card=document.createElement("article");card.className="history-item";
+  const head=document.createElement("div");head.className="history-head";
+  const action=document.createElement("strong");
+  const names={INSERT:"Добавлено",UPDATE:"Изменено",DELETE:"Удалено"};
+  action.textContent=(item.source_table==="user_schedule_entries"?"Урок · ":"Событие · ")+(names[item.operation]||item.operation);
+  const date=document.createElement("time");date.textContent=new Date(item.changed_at).toLocaleString("ru-RU",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+  head.append(action,date);card.append(head);
+  const data=item.new_data||item.old_data||{};
+  const detail=document.createElement("p");
+  if(item.source_table==="user_schedule_entries"){
+   detail.textContent=[data.lesson_date,data.subject,data.start_time?.slice(0,5),data.end_time?.slice(0,5),data.room?"каб. "+data.room:""].filter(Boolean).join(" · ");
+  }else{
+   detail.textContent=[data.event_date,data.title,data.start_time?.slice(0,5)].filter(Boolean).join(" · ");
+  }
+  card.append(detail);
+  if(item.operation==="UPDATE"&&item.old_data&&item.new_data){
+   const before=document.createElement("small");before.textContent="Было: "+(item.old_data.subject||item.old_data.title||"—");
+   const after=document.createElement("small");after.textContent="Стало: "+(item.new_data.subject||item.new_data.title||"—");
+   card.append(before,after);
+  }
+  host.append(card);
+ });
 }
+document.querySelector("#refreshHistory").onclick=loadHistory;
+
+function mondayOf(value){
+ const d=new Date(value+"T12:00:00");d.setDate(d.getDate()-((d.getDay()+6)%7));return d;
+}
+function parseRecognizedSchedule(raw){
+ const rows=[],lines=raw.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const days={"пн":0,"понедельник":0,"вт":1,"вторник":1,"ср":2,"среда":2,"чт":3,"четверг":3,"пт":4,"пятница":4,"сб":5,"суббота":5,"вс":6,"воскресенье":6};
+ for(const line of lines){
+  const m=line.match(/^(Пн|Понедельник|Вт|Вторник|Ср|Среда|Чт|Четверг|Пт|Пятница|Сб|Суббота|Вс|Воскресенье)\\s+(\\d{1,2})\\s+(.+?)\\s+(\\d{1,2}:\\d{2})\\s*[-–—]\\s*(\\d{1,2}:\\d{2})(?:\\s+(?:каб\\.?\\s*)?([A-Za-zА-Яа-яЁё0-9-]+))?$/i);
+  if(!m)continue;
+  const weekday=days[m[1].toLowerCase()],start=m[4],end=m[5];
+  if(weekday===undefined)continue;
+  const subject=m[3].replace(/\\s+/g," ").trim();
+  if(!subject)continue;
+  rows.push({weekday,lesson_number:Number(m[2]),subject,start_time:start,end_time:end,room:m[6]||null});
+ }
+ return rows;
+}
+document.querySelector("#schedulePhoto").onchange=async e=>{
+ const file=e.target.files?.[0];if(!file)return;
+ const status=document.querySelector("#ocrStatus"),textArea=document.querySelector("#ocrText");
+ if(!window.Tesseract){status.textContent="Модуль распознавания не загрузился. Проверь интернет и обнови страницу.";return;}
+ status.textContent="Распознаю фото… Это может занять некоторое время.";
+ try{
+  const result=await Tesseract.recognize(file,"rus+eng",{logger:m=>{if(m.status==="recognizing text")status.textContent="Распознавание: "+Math.round(m.progress*100)+"%";}});
+  textArea.value=result.data.text||"";
+  status.textContent="Готово. Проверь распознанный текст и при необходимости поправь его.";
+  document.querySelector("#ocrImport").disabled=false;
+ }catch(error){status.textContent="Не удалось распознать изображение: "+error.message;}
+};
+document.querySelector("#ocrImport").onclick=async()=>{
+ const status=document.querySelector("#ocrStatus");
+ if(!currentUser||userProfile?.schedule_mode!=="personal"){status.textContent="Импорт доступен в личном расписании после входа в аккаунт.";return;}
+ const startValue=document.querySelector("#ocrWeekStart").value;
+ if(!startValue){status.textContent="Укажи понедельник недели, для которой распознано расписание.";return;}
+ const rows=parseRecognizedSchedule(document.querySelector("#ocrText").value);
+ if(!rows.length){status.textContent="Не нашёл строк в нужном формате. Исправь текст: Пн | номер | предмет | 08:00-08:40 | кабинет.";return;}
+ const monday=mondayOf(startValue);
+ const payload=rows.map(row=>{const d=new Date(monday);d.setDate(d.getDate()+row.weekday);return {lesson_date:iso(d),lesson_number:row.lesson_number,subject:row.subject,start_time:row.start_time,end_time:row.end_time,room:row.room};});
+ status.textContent="Добавляю "+payload.length+" уроков…";
+ const {error}=await db.from("user_schedule_entries").insert(payload);
+ if(error){status.textContent="Ошибка импорта: "+error.message;return;}
+ status.textContent="Импортировано уроков: "+payload.length+".";
+ await loadSchedule();await loadHistory();
+};
+function notifySmart(title,body,tag){
+ if(!("Notification" in window)||Notification.permission!=="granted")return;
+ const key=scopedKey("smartNotice_"+tag);
+ if(localStorage.getItem(key))return;
+ localStorage.setItem(key,"1");
+ navigator.serviceWorker?.ready.then(reg=>reg.showNotification(title,{body,tag,icon:"./calendar-icon.svg"})).catch(()=>{try{new Notification(title,{body,tag});}catch{}});
+}
+function scheduleSmartNotifications(){
+ reminderTimers.forEach(clearTimeout);reminderTimers=[];
+ if(!("Notification" in window)||Notification.permission!=="granted"||localStorage.getItem(scopedKey("smartNotificationsEnabled"))==="false")return;
+ const now=Date.now(),limit=now+24*60*60*1000;
+ entries.filter(x=>x.status!=="cancelled").forEach(x=>{
+  const at=new Date(x.lesson_date+"T"+x.start_time).getTime()-10*60*1000;
+  if(at>now&&at<limit){
+   const tag="lesson_"+x.id+"_"+x.lesson_date;
+   const timer=setTimeout(()=>notifySmart("Скоро урок: "+x.subject,(x.start_time.slice(0,5))+(x.room?" · кабинет "+x.room:""),tag),at-now);
+   reminderTimers.push(timer);
+  }
+ });
+ const events=[...personalEvents,...localEvents.map(x=>({id:x.id,event_date:x.date,title:x.title,start_time:x.time}))];
+ events.forEach(x=>{
+  if(!x.start_time)return;
+  const at=new Date(x.event_date+"T"+x.start_time).getTime()-10*60*1000;
+  if(at>now&&at<limit){
+   const tag="event_"+x.id+"_"+x.event_date;
+   const timer=setTimeout(()=>notifySmart("Скоро событие: "+x.title,"Начало в "+x.start_time.slice(0,5),tag),at-now);
+   reminderTimers.push(timer);
+  }
+ });
+}
+document.querySelector("#enableSmartNotifications").onclick=async()=>{
+ const status=document.querySelector("#smartNotificationStatus");
+ if(!("Notification" in window)){status.textContent="Браузер не поддерживает системные уведомления.";return;}
+ const permission=await Notification.requestPermission();
+ if(permission!=="granted"){status.textContent="Разрешение не предоставлено.";return;}
+ localStorage.setItem(scopedKey("smartNotificationsEnabled"),"true");
+ status.textContent="Умные напоминания включены: за 10 минут до уроков и событий.";
+ scheduleSmartNotifications();
+};
+document.querySelector("#disableSmartNotifications").onclick=()=>{
+ localStorage.setItem(scopedKey("smartNotificationsEnabled"),"false");
+ reminderTimers.forEach(clearTimeout);reminderTimers=[];
+ document.querySelector("#smartNotificationStatus").textContent="Умные напоминания выключены.";
+};
 document.querySelector("#noteForm").onsubmit=e=>{e.preventDefault();const title=document.querySelector("#noteTitle").value.trim(),body=document.querySelector("#noteBody").value.trim();if(!title||!body)return;notes.unshift({id:Date.now(),title,body,created:new Date().toISOString()});saveStore(scopedKey("schoolCalendarNotes"),notes);document.querySelector("#noteForm").reset();renderNotes();};
 function renderNotes(){
  const host=document.querySelector("#notesList");host.innerHTML="";if(!notes.length){host.innerHTML='<div class="empty">Заметок пока нет. Добавь первую выше.</div>';return;}
@@ -297,5 +414,5 @@ document.querySelector("#accountButton").onclick=async()=>{if(currentUser){await
 db.auth.onAuthStateChange((event)=>{if(event==="SIGNED_OUT"){currentUser=null;userProfile=null;}});
 async function boot(){const {data:{session}}=await db.auth.getSession();if(session?.user){try{const p=await getProfile(session.user);if(p)await enterApp(session.user,p);else showSetup(session.user);}catch(e){document.querySelector("#authMessage").textContent=e.message;}}}
 
-tick();setInterval(tick,1000);setInterval(renderLessons,30000);renderDays();renderBells();renderCalendar();renderSelectedEvents();renderNotes();scheduleNotifications();boot();
+tick();setInterval(tick,1000);setInterval(renderLessons,30000);renderDays();renderBells();renderCalendar();renderSelectedEvents();renderNotes();scheduleSmartNotifications();boot();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>scheduleNotifications()).catch(console.warn));
