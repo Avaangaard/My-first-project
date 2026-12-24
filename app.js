@@ -253,20 +253,28 @@ async function loadClassChat(){
  const host=document.querySelector("#chatMessages");if(!host)return;
  const loadToken=++classChatLoadToken;
  const creator=currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5";
- if(creator){
-  const ok=await loadCreatorChatOptions();
-  if(!ok){if(classChatChannel){db.removeChannel(classChatChannel);classChatChannel=null;}return;}
- }
- if(!currentUser||!activeClassGroupId){
-  host.innerHTML='<div class="empty">Войди и вступи в класс, чтобы пользоваться чатом.</div>';return;
- }
  const status=document.querySelector("#chatStatus");
- if(status)status.textContent=creator?"Режим создателя: ты можешь читать и писать во все классы.":"Сообщения видны только участникам твоего класса.";
+ if(!currentUser){host.innerHTML='<div class="empty">Войди в аккаунт, чтобы открыть чат.</div>';if(status)status.textContent="Сначала войди в аккаунт.";return;}
+ if(creator){
+  if(status)status.textContent="Загружаю доступные классы…";
+  const ok=await loadCreatorChatOptions();
+  if(!ok){if(classChatChannel){db.removeChannel(classChatChannel);classChatChannel=null;}if(status)status.textContent="Не удалось подготовить список чатов. Проверь подключение и попробуй снова.";return;}
+ }else if(!activeClassGroupId){
+  const membershipResult=await db.from("class_members").select("group_id").eq("user_id",currentUser.id).maybeSingle();
+  if(membershipResult.error){host.textContent="Не удалось проверить участие в классе: "+membershipResult.error.message;if(status)status.textContent="Ошибка проверки доступа к чату.";return;}
+  activeClassGroupId=membershipResult.data?.group_id||null;
+ }
+ if(!activeClassGroupId){
+  host.innerHTML='<div class="empty">Ты пока не состоишь в классе. Попроси владельца прислать приглашение.</div>';
+  if(status)status.textContent="Чат доступен только участникам класса.";
+  return;
+ }
+ if(status)status.textContent=creator?"Режим создателя: выбери любой класс и пиши в его чат.":"Сообщения видны только участникам твоего класса.";
  const selectedGroupId=activeClassGroupId;
  host.innerHTML='<div class="empty">Загружаю сообщения…</div>';
  const {data,error}=await db.from("class_messages").select("id,sender_id,body,created_at").eq("group_id",selectedGroupId).order("created_at",{ascending:true}).limit(100);
  if(loadToken!==classChatLoadToken||selectedGroupId!==activeClassGroupId)return;
- if(error){host.textContent="Не удалось загрузить чат: "+error.message;return;}
+ if(error){host.textContent="Не удалось загрузить чат: "+error.message;if(status)status.textContent="Ошибка загрузки сообщений.";return;}
  const ids=[...new Set((data||[]).map(x=>x.sender_id))];let profiles=[],roleRows=[];
  if(ids.length){const p=await db.from("user_profiles").select("user_id,display_name").in("user_id",ids);if(!p.error)profiles=p.data||[];}
  const roleResult=await db.rpc("chat_sender_roles",{p_group_id:selectedGroupId});if(!roleResult.error)roleRows=roleResult.data||[];
@@ -297,7 +305,7 @@ function renderClassMessages(rows,names=new Map(),roles=new Map()){
   card.append(body,meta,date);host.append(card);
  });host.scrollTop=host.scrollHeight;
 }
-document.querySelector("#chatForm")?.addEventListener("submit",async e=>{e.preventDefault();const field=document.querySelector("#chatMessageInput"),body=field.value.trim();if(!body||!currentUser||!activeClassGroupId)return;const button=e.submitter;button.disabled=true;const {error}=await db.from("class_messages").insert({group_id:activeClassGroupId,sender_id:currentUser.id,body});button.disabled=false;if(error){setExtraStatus("chatStatus","Не удалось отправить сообщение: "+error.message);return;}field.value="";setExtraStatus("chatStatus","Сообщение отправлено.");await loadClassChat();});
+document.querySelector("#chatForm")?.addEventListener("submit",async e=>{e.preventDefault();const field=document.querySelector("#chatMessageInput"),body=field.value.trim();if(!currentUser){setExtraStatus("chatStatus","Сначала войди в аккаунт.");return;}if(!body)return;if(!activeClassGroupId){await loadClassChat();if(!activeClassGroupId){setExtraStatus("chatStatus","Нет доступа к чату: сначала вступи в класс.");return;}}const button=e.submitter||document.querySelector("#chatForm button[type=submit]");if(button)button.disabled=true;const {error}=await db.from("class_messages").insert({group_id:activeClassGroupId,sender_id:currentUser.id,body});if(button)button.disabled=false;if(error){setExtraStatus("chatStatus","Не удалось отправить сообщение: "+error.message);return;}field.value="";setExtraStatus("chatStatus","Сообщение отправлено.");await loadClassChat();});
 async function loadClassNotifications(){
  const host=document.querySelector("#classNotificationsList");if(!host)return;if(!currentUser){host.innerHTML='<div class="empty">Войди в аккаунт, чтобы видеть уведомления.</div>';return;}
  const {data,error}=await db.from("class_notifications").select("id,title,body,notification_type,created_at,read_at").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(80);
@@ -634,7 +642,7 @@ function renderPlatformAccessUsers(users){
    const main=document.createElement("div");main.className="platform-user-main";
    const name=document.createElement("strong");name.textContent=u.display_name||"Пользователь";
    const email=document.createElement("small");email.textContent=u.email||"Без электронной почты";
-   const details=document.createElement("small");details.textContent=[u.class_name||"Класс не указан",roleNames[u.role]||"Участник",u.email_confirmed?"Почта подтверждена":"Почта не подтверждена"].join(" · ");
+   const details=document.createElement("small");details.textContent=[u.class_name?"Профиль: "+u.class_name:"Класс в профиле не указан",u.class_membership?"Состоит в классе "+u.class_membership:"Не состоит ни в одном классе",roleNames[u.role]||"Участник",u.email_confirmed?"Почта подтверждена":"Почта не подтверждена"].join(" · ");
    const status=document.createElement("span");status.className="platform-user-status"+(u.is_blocked?" blocked":"");status.textContent=u.is_blocked?"Доступ отключён":"Доступ активен";
    main.append(name,email,details,status);row.append(main);
    const created=document.createElement("small");created.className="platform-user-date";created.textContent="Регистрация: "+(u.created_at?new Date(u.created_at).toLocaleDateString("ru-RU"):"—");row.append(created);
