@@ -62,3 +62,9 @@ test("School Hub 2.0 keeps personal data scoped when the signed-in account chang
  assert.match(module,/if\(!user\) return/);
  assert.match(module,/setSchoolNotes/);
 });
+
+test("Offline note loading still hydrates the account-scoped notes view", () => {
+ const module = read("../school-hub-2.js");
+ assert.match(module,/if\(!navigator\.onLine\)\{window\.setSchoolNotes\?\.\(notes\)/);
+ assert.match(module,/schoolCalendarNotes_.*user\.id/);
+});
