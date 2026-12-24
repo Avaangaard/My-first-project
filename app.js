@@ -244,8 +244,14 @@ document.querySelector("#generateJoinCode").onclick=async()=>{
  const {data,error}=await db.rpc("rotate_my_class_join_code");button.disabled=false;button.textContent="Создать новый код";
  if(error){document.querySelector("#ownerClassMessage").textContent="Не удалось создать код: "+error.message;return;}
  document.querySelector("#ownerJoinCode").textContent=data;
- document.querySelector("#ownerClassMessage").textContent="Код создан. Передай его только тем, кого хочешь добавить.";
+ const inviteUrl=new URL(window.location.href);inviteUrl.searchParams.set("join",data);
+ document.querySelector("#ownerInviteLink").value=inviteUrl.toString();
+ document.querySelector("#ownerInviteRow").hidden=false;
+ document.querySelector("#ownerClassMessage").textContent="Код и пригласительная ссылка созданы. Отправь ссылку одноклассникам.";
 };
+document.querySelector("#copyOwnerInvite").onclick=async()=>{const field=document.querySelector("#ownerInviteLink");try{await navigator.clipboard.writeText(field.value);document.querySelector("#ownerClassMessage").textContent="Пригласительная ссылка скопирована.";}catch{field.focus();field.select();document.querySelector("#ownerClassMessage").textContent="Выдели ссылку и скопируй её вручную.";}};
+const incomingInvite=new URL(window.location.href).searchParams.get("join");
+if(incomingInvite){document.querySelector("#setupJoinCode").value=incomingInvite;document.querySelector("#joinClassCode").value=incomingInvite;}
 document.querySelector("#joinClassForm").onsubmit=async e=>{
  e.preventDefault();const code=document.querySelector("#joinClassCode").value.trim(),msg=document.querySelector("#joinClassMessage");
  msg.textContent="Отправляю заявку…";
