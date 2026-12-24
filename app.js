@@ -114,7 +114,7 @@ function activateTab(name){
  if(name==="chat")loadClassChat();
  if(name==="members")loadClassMembers();
  if(name==="notifications")loadClassNotifications();
- if(name==="holidays")renderHolidays();
+ if(name==="calendar")renderHolidays();
  if(name==="history")loadHistoryExtra();
  if(name==="profile")renderProfileSummary();
  if(name==="controlCenter"){loadControlCenter();}
@@ -131,7 +131,7 @@ function registerExtraTab(button){const nav=document.querySelector("#extraTabsNa
 let activeClassGroupId=null, classChatChannel=null;
 const extraTabDefs=[
  ["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"],
- ["holidays","✦","Праздники"],["history","↺","История"],["management","⚙","Управление"],["profile","◉","Мой профиль"]
+ ["history","↺","История"],["management","⚙","Управление"],["profile","◉","Мой профиль"]
 ];
 function setupExtraTabs(){
  const nav=document.querySelector("#extraTabsNav");nav.innerHTML="";
@@ -139,6 +139,7 @@ function setupExtraTabs(){
  document.querySelector("#classAccessPanel")?.setAttribute("data-management-panel","true");
  const creator=currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5";
  if(creator){const ga=document.querySelector("#globalAdminArea"),target=document.querySelector("#controlCenterContent");if(ga&&target&&!target.contains(ga))target.append(ga);}
+ const holidays=document.querySelector("#holidaysView");const calendar=document.querySelector("#calendarView");if(holidays&&calendar){const details=document.createElement("details");details.className="feature-group";details.innerHTML='<summary><span>Праздники и каникулы</span><span class="feature-chevron">⌄</span></summary>';[...holidays.children].forEach(node=>details.append(node));calendar.append(details);holidays.remove();}
  const manage=document.querySelector("#managementView");const access=document.querySelector("#classAccessPanel");
  if(manage&&access&&!manage.contains(access))manage.append(access);
  const history=document.querySelector("#historyView");const journal=document.querySelector("#refreshHistory")?.closest(".panel");
