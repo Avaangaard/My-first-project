@@ -4,83 +4,163 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const bellTimes=[["08:00","08:35"],["08:50","09:25"],["09:40","10:15"],["10:30","11:05"],["11:15","11:50"],["11:55","12:30"],["12:40","13:15"]];
 const dayNames=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
 const dayFull=["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"];
-let selected = new Date(); selected.setHours(0,0,0,0);
-let entries=[];
-const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-function tick(){const d=new Date();document.querySelector("#clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});document.querySelector("#today").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});}
-function renderDays(){
-  const base=new Date(selected);
-  base.setDate(base.getDate()-((base.getDay()+6)%7));
-  const host=document.querySelector("#days");
-  host.innerHTML="";
-  for(let i=0;i<7;i++){
-    const d=new Date(base);d.setDate(base.getDate()+i);
-    const b=document.createElement("button");
-    b.className="day"+(iso(d)===iso(selected)?" active":"");
-    b.innerHTML=`<small>${dayNames[d.getDay()]}</small><b>${d.getDate()}</b>`;
-    b.onclick=()=>{selected=d;renderDays();renderLessons();};
-    host.append(b);
-  }
-  const end=new Date(base);end.setDate(end.getDate()+6);
-  const fmt=d=>d.toLocaleDateString("ru-RU",{day:"numeric",month:"short"});
-  document.querySelector("#weekLabel").textContent=fmt(base)+" — "+fmt(end);
-  document.querySelector("#dayTitle").textContent=dayFull[selected.getDay()]+", "+selected.toLocaleDateString("ru-RU",{day:"numeric",month:"long"});
-}
-function shiftWeek(delta){
-  selected=new Date(selected);
-  selected.setDate(selected.getDate()+delta*7);
-  renderDays();
-  load();
-}
-function renderLessons(){const host=document.querySelector("#lessons");const rows=entries.filter(x=>x.lesson_date===iso(selected)).sort((a,b)=>a.lesson_number-b.lesson_number);host.innerHTML="";if(!rows.length){host.innerHTML='<div class="empty">На этот день уроки пока не добавлены.</div>';return;}rows.forEach((x,i)=>{if(i&&x.lesson_number>rows[i-1].lesson_number+1){}else if(i){const prev=rows[i-1];const gap=Math.max(0,Math.round((new Date(`2000-01-01T${x.start_time}`)-new Date(`2000-01-01T${prev.end_time}`))/60000));if(gap>0){const br=document.createElement("div");br.className="break";br.textContent=`Перемена · ${gap} мин`;host.append(br);}}
-const el=document.createElement("div");const lessonEnd=new Date(`${x.lesson_date}T${x.end_time}`);const completed=x.status!=="cancelled"&&lessonEnd.getTime()<=Date.now();el.className="lesson"+(x.status==="cancelled"?" cancelled":"")+(completed?" completed":"");const n=document.createElement("div");n.className="num";n.textContent=x.lesson_number;const info=document.createElement("div");info.className="info";info.innerHTML=`<div class="subject"></div><div class="meta"></div>${x.status==="cancelled"?'<div class="cancel">УРОК ОТМЕНЁН</div>':""}`;info.querySelector(".subject").textContent=x.subject;info.querySelector(".meta").textContent=x.room?`Кабинет ${x.room}`:"";const time=document.createElement("div");time.className="time";time.textContent=x.start_time.slice(0,5)+"–"+x.end_time.slice(0,5);el.append(n,info,time);host.append(el);});}
-function renderBells(){
-  const minutes=time=>{const [h,m]=time.split(":").map(Number);return h*60+m;};
-  document.querySelector("#bells").innerHTML=bellTimes.map((t,i)=>{
-    const breakLength=i<bellTimes.length-1?minutes(bellTimes[i+1][0])-minutes(t[1]):0;
-    return `<div class="bell-item">
-      <div class="bell"><span>${i+1} урок</span><b>${t[0]}–${t[1]}</b></div>
-      ${breakLength>0?`<div class="bell-break">Перемена · ${breakLength} мин</div>`:""}
-    </div>`;
-  }).join("");
-}
-async function load(){
-  document.querySelector("#cloudState").textContent="Синхронизация…";
-  const start=new Date(selected);
-  start.setDate(start.getDate()-((start.getDay()+6)%7));
-  const end=new Date(start);end.setDate(end.getDate()+6);
-  const {data,error}=await db.from("schedule_entries").select("*").eq("class_name","10А").gte("lesson_date",iso(start)).lte("lesson_date",iso(end)).order("lesson_date").order("lesson_number");
-  if(error){document.querySelector("#cloudState").textContent="Ошибка соединения";console.error(error);return;}
-  entries=data||[];
-  document.querySelector("#cloudState").textContent="Обновлено из облака";
-  renderLessons();
-}
-document.querySelector("#refresh").onclick=load;
-document.querySelector("#reloadApp").onclick=async()=>{
-  const button=document.querySelector("#reloadApp");
-  button.disabled=true;
-  button.textContent="Проверяю обновления…";
-  try{
-    if("serviceWorker" in navigator){
-      const registration=await navigator.serviceWorker.getRegistration("./");
-      if(registration){
-        await registration.update();
-        if(registration.waiting) registration.waiting.postMessage({type:"SKIP_WAITING"});
-        if(registration.installing){
-          await new Promise(resolve=>{
-            const worker=registration.installing;
-            if(!worker){resolve();return;}
-            worker.addEventListener("statechange",()=>{if(worker.state==="activated"||worker.state==="redundant")resolve();});
-            setTimeout(resolve,5000);
-          });
-        }
-      }
-    }
-  }catch(error){console.warn("Не удалось проверить обновление:",error);}
-  window.location.reload();
+const monthNames=["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"];
+const memorialDates={
+ "01-25":"День российского студенчества",
+ "02-15":"День памяти о россиянах, исполнявших служебный долг за пределами Отечества",
+ "04-09":"День героического штурма и взятия Кёнигсберга",
+ "04-12":"День космонавтики",
+ "04-19":"День памяти жертв геноцида советского народа; День принятия Крыма, Тамани и Кубани в состав Российской империи",
+ "04-26":"День памяти жертв радиационных аварий и катастроф",
+ "04-27":"День российского парламентаризма",
+ "06-22":"День памяти и скорби",
+ "06-29":"День партизан и подпольщиков",
+ "07-28":"День Крещения Руси",
+ "08-01":"День памяти российских воинов, погибших в Первой мировой войне",
+ "09-03":"День солидарности в борьбе с терроризмом",
+ "09-30":"День воссоединения ДНР, ЛНР, Запорожской и Херсонской областей с Россией",
+ "11-07":"День Октябрьской революции 1917 года",
+ "11-21":"День Военной присяги",
+ "12-03":"День Неизвестного Солдата",
+ "12-09":"День Героев Отечества",
+ "12-12":"День Конституции России"
 };
+const fixedHolidays={
+ "01-01":"Новый год",
+ "01-02":"Новогодние каникулы",
+ "01-03":"Новогодние каникулы",
+ "01-04":"Новогодние каникулы",
+ "01-05":"Новогодние каникулы",
+ "01-06":"Новогодние каникулы",
+ "01-07":"Рождество Христово",
+ "01-08":"Новогодние каникулы",
+ "02-23":"День защитника Отечества",
+ "03-08":"Международный женский день",
+ "05-01":"Праздник Весны и Труда",
+ "05-09":"День Победы",
+ "06-12":"День России",
+ "11-04":"День народного единства"
+};
+const transferDays2027={
+ "02-22":"Перенос выходного дня",
+ "05-03":"Выходной день (перенос)",
+ "05-10":"Выходной день (перенос)",
+ "06-14":"Выходной день (перенос)",
+ "11-05":"Выходной день (перенос)",
+ "12-31":"Выходной день (перенос)"
+};
+const schoolBreaks=[
+ {start:"2026-10-26",end:"2026-11-03",title:"Осенние школьные каникулы"},
+ {start:"2026-12-31",end:"2027-01-10",title:"Зимние школьные каникулы"},
+ {start:"2027-03-27",end:"2027-04-04",title:"Весенние школьные каникулы"},
+ {start:"2027-05-27",end:"2027-08-31",title:"Летние школьные каникулы"}
+];
+let selected=new Date();selected.setHours(0,0,0,0);
+let monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);
+let entries=[],cloudEvents=[];
+let localEvents=readStore("schoolCalendarEvents",[]);
+let notes=readStore("schoolCalendarNotes",[]);
+let reminderTimers=[];
+const iso=d=>\`\${d.getFullYear()}-\${String(d.getMonth()+1).padStart(2,"0")}-\${String(d.getDate()).padStart(2,"0")}\`;
+function readStore(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback;}catch{return fallback;}}
+function saveStore(key,value){localStorage.setItem(key,JSON.stringify(value));}
+function tick(){const d=new Date();document.querySelector("#clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});document.querySelector("#today").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});}
+function activateTab(name){
+ document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
+ ["calendar","schedule","notes"].forEach(t=>document.querySelector("#"+t+"View").hidden=t!==name);
+ if(name==="calendar"){renderCalendar();renderSelectedEvents();}
+ if(name==="notes")renderNotes();
+}
+document.querySelectorAll(".tab-btn").forEach(b=>b.addEventListener("click",()=>activateTab(b.dataset.tab)));
+function renderDays(){
+ const base=new Date(selected);base.setDate(base.getDate()-((base.getDay()+6)%7));
+ const host=document.querySelector("#days");host.innerHTML="";
+ for(let i=0;i<7;i++){const d=new Date(base);d.setDate(base.getDate()+i);const b=document.createElement("button");b.className="day"+(iso(d)===iso(selected)?" active":"");b.innerHTML=\`<small>\${dayNames[d.getDay()]}</small><b>\${d.getDate()}</b>\`;b.onclick=()=>{selected=d;monthCursor=new Date(d.getFullYear(),d.getMonth(),1);renderDays();renderLessons();};host.append(b);}
+ const end=new Date(base);end.setDate(end.getDate()+6);const fmt=d=>d.toLocaleDateString("ru-RU",{day:"numeric",month:"short"});
+ document.querySelector("#weekLabel").textContent=fmt(base)+" — "+fmt(end);
+ document.querySelector("#dayTitle").textContent=dayFull[selected.getDay()]+", "+selected.toLocaleDateString("ru-RU",{day:"numeric",month:"long"});
+}
+function shiftWeek(delta){selected=new Date(selected);selected.setDate(selected.getDate()+delta*7);monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);renderDays();loadSchedule();}
+function renderLessons(){
+ const host=document.querySelector("#lessons");const rows=entries.filter(x=>x.lesson_date===iso(selected)).sort((a,b)=>a.lesson_number-b.lesson_number);host.innerHTML="";
+ if(!rows.length){host.innerHTML='<div class="empty">На этот день уроки пока не добавлены.</div>';return;}
+ rows.forEach((x,i)=>{
+  if(i&&x.lesson_number>rows[i-1].lesson_number+1){}else if(i){const prev=rows[i-1];const gap=Math.max(0,Math.round((new Date(\`2000-01-01T\${x.start_time}\`)-new Date(\`2000-01-01T\${prev.end_time}\`))/60000));if(gap>0){const br=document.createElement("div");br.className="break";br.textContent=\`Перемена · \${gap} мин\`;host.append(br);}}
+  const el=document.createElement("div");const lessonEnd=new Date(\`\${x.lesson_date}T\${x.end_time}\`);const completed=x.status!=="cancelled"&&lessonEnd.getTime()<=Date.now();el.className="lesson"+(x.status==="cancelled"?" cancelled":"")+(completed?" completed":"");
+  const n=document.createElement("div");n.className="num";n.textContent=x.lesson_number;const info=document.createElement("div");info.className="info";info.innerHTML=\`<div class="subject"></div><div class="meta"></div>\${x.status==="cancelled"?'<div class="cancel">УРОК ОТМЕНЁН</div>':""}\`;info.querySelector(".subject").textContent=x.subject;info.querySelector(".meta").textContent=x.room?\`Кабинет \${x.room}\`:"";const time=document.createElement("div");time.className="time";time.textContent=x.start_time.slice(0,5)+"–"+x.end_time.slice(0,5);el.append(n,info,time);host.append(el);
+ });
+}
+function renderBells(){
+ const minutes=time=>{const [h,m]=time.split(":").map(Number);return h*60+m;};
+ document.querySelector("#bells").innerHTML=bellTimes.map((t,i)=>{const breakLength=i<bellTimes.length-1?minutes(bellTimes[i+1][0])-minutes(t[1]):0;return \`<div class="bell-item"><div class="bell"><span>\${i+1} урок</span><b>\${t[0]}–\${t[1]}</b></div>\${breakLength>0?\`<div class="bell-break">Перемена · \${breakLength} мин</div>\`:""}</div>\`;}).join("");
+}
+async function loadSchedule(){
+ document.querySelector("#cloudState").textContent="Синхронизация…";const start=new Date(selected);start.setDate(start.getDate()-((start.getDay()+6)%7));const end=new Date(start);end.setDate(end.getDate()+6);
+ const {data,error}=await db.from("schedule_entries").select("*").eq("class_name","10А").gte("lesson_date",iso(start)).lte("lesson_date",iso(end)).order("lesson_date").order("lesson_number");
+ if(error){document.querySelector("#cloudState").textContent="Ошибка соединения";console.error(error);return;}entries=data||[];document.querySelector("#cloudState").textContent="Обновлено из облака";renderLessons();
+}
+async function loadCloudEvents(){
+ const from=new Date(monthCursor.getFullYear(),monthCursor.getMonth(),1);from.setDate(1);const to=new Date(from.getFullYear(),from.getMonth()+2,0);
+ const {data,error}=await db.from("schedule_events").select("*").eq("class_name","10А").gte("event_date",iso(from)).lte("event_date",iso(to)).order("event_date");
+ if(error){console.warn("Не удалось загрузить облачные события",error);return;}cloudEvents=data||[];renderCalendar();renderSelectedEvents();
+}
+function dateKeyParts(date){return iso(date).slice(5);}
+function staticEventsForDate(date){
+ const key=dateKeyParts(date),year=date.getFullYear(),out=[];
+ if(fixedHolidays[key])out.push({title:fixedHolidays[key],kind:"holiday"});
+ if(year===2027&&transferDays2027[key])out.push({title:transferDays2027[key],kind:"holiday"});
+ if(memorialDates[key])out.push({title:memorialDates[key],kind:"memorial"});
+ const day=iso(date);schoolBreaks.filter(x=>day>=x.start&&day<=x.end).forEach(x=>out.push({title:x.title,kind:"vacation",note:x.start===x.end?"":\`\${new Date(x.start+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"long"})} — \${new Date(x.end+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"long"})}\`}));
+ return out;
+}
+function allEventsForDate(date){
+ const key=iso(date);
+ const remote=cloudEvents.filter(x=>x.event_date===key).map(x=>({title:x.title,note:x.note,start_time:x.start_time,kind:"plan",source:"cloud"}));
+ const local=localEvents.filter(x=>x.date===key).map(x=>({...x,kind:"plan",source:"local"}));
+ return [...staticEventsForDate(date),...remote,...local];
+}
+function renderCalendar(){
+ const y=monthCursor.getFullYear(),m=monthCursor.getMonth();document.querySelector("#monthLabel").textContent=monthNames[m]+" "+y;
+ const first=new Date(y,m,1),offset=(first.getDay()+6)%7,total=new Date(y,m+1,0).getDate(),host=document.querySelector("#monthGrid");host.innerHTML="";
+ for(let i=0;i<offset;i++){const blank=document.createElement("div");blank.className="calendar-cell blank";host.append(blank);}
+ for(let n=1;n<=total;n++){
+  const d=new Date(y,m,n),events=allEventsForDate(d),cell=document.createElement("button");cell.className="calendar-cell"+(iso(d)===iso(selected)?" selected":"")+(iso(d)===iso(new Date())?" today":"");
+  cell.innerHTML=\`<span>\${n}</span><i class="cell-dots"></i>\`;
+  const dots=cell.querySelector(".cell-dots");const kinds=[...new Set(events.map(e=>e.kind))];kinds.slice(0,3).forEach(kind=>{const dot=document.createElement("i");dot.className="dot "+(kind==="holiday"||kind==="memorial"?"holiday-dot":kind==="vacation"?"vacation-dot":"plan-dot");dots.append(dot);});
+  cell.title=events.map(e=>e.title).join(", ");cell.onclick=()=>{selected=d;renderCalendar();renderSelectedEvents();};host.append(cell);
+ }
+}
+function renderSelectedEvents(){
+ const title=document.querySelector("#calendarDayTitle");title.textContent=selected.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+ const host=document.querySelector("#selectedEvents");const events=allEventsForDate(selected);host.innerHTML="";
+ if(!events.length){host.innerHTML='<div class="empty">На эту дату событий нет.</div>';return;}
+ events.forEach(e=>{const card=document.createElement("article");card.className="event-card "+e.kind;const top=document.createElement("div");top.className="event-title";top.textContent=e.title;const tag=document.createElement("span");tag.className="event-tag";tag.textContent=e.kind==="holiday"?"Праздник":e.kind==="memorial"?"Памятная дата":e.kind==="vacation"?"Каникулы":"Мой план";card.append(top,tag);if(e.start_time){const time=document.createElement("div");time.className="event-meta";time.textContent=e.start_time.slice(0,5);card.append(time);}if(e.note){const note=document.createElement("div");note.className="event-meta";note.textContent=e.note;card.append(note);}if(e.source==="local"){const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=()=>{localEvents=localEvents.filter(x=>x.id!==e.id);saveStore("schoolCalendarEvents",localEvents);renderCalendar();renderSelectedEvents();};card.append(del);}host.append(card);});
+}
+document.querySelector("#monthPrev").onclick=()=>{monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()-1,1);renderCalendar();loadCloudEvents();};
+document.querySelector("#monthNext").onclick=()=>{monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,1);renderCalendar();loadCloudEvents();};
+document.querySelector("#addEventOpen").onclick=()=>{const f=document.querySelector("#eventForm");f.hidden=!f.hidden;document.querySelector("#eventDate").value=iso(selected);};
+document.querySelector("#eventCancel").onclick=()=>{document.querySelector("#eventForm").hidden=true;};
+document.querySelector("#eventForm").onsubmit=async e=>{
+ e.preventDefault();const title=document.querySelector("#eventTitle").value.trim();if(!title)return;
+ const wantsReminder=document.querySelector("#eventReminder").checked;
+ if(wantsReminder&&"Notification"in window&&Notification.permission==="default"){try{await Notification.requestPermission();}catch{}}
+ const item={id:Date.now(),title,date:document.querySelector("#eventDate").value,time:document.querySelector("#eventTime").value,note:document.querySelector("#eventNote").value.trim(),reminder:wantsReminder};
+ localEvents.push(item);saveStore("schoolCalendarEvents",localEvents);selected=new Date(item.date+"T12:00:00");monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);document.querySelector("#eventForm").reset();document.querySelector("#eventForm").hidden=true;renderCalendar();renderSelectedEvents();scheduleNotifications();
+};
+function scheduleNotifications(){
+ reminderTimers.forEach(clearTimeout);reminderTimers=[];
+ if(!("Notification"in window)||Notification.permission!=="granted")return;
+ localEvents.forEach(e=>{if(!e.reminder||!e.time)return;const at=new Date(e.date+"T"+e.time).getTime()-10*60*1000,delay=at-Date.now();if(delay>0&&delay<7*24*60*60*1000){const timer=setTimeout(async()=>{const reg=await navigator.serviceWorker?.ready.catch(()=>null);if(reg)reg.showNotification("Напоминание: "+e.title,{body:"Событие скоро начнётся",icon:"./calendar-icon.svg"});else new Notification("Напоминание: "+e.title,{body:"Событие скоро начнётся"});},delay);reminderTimers.push(timer);}});
+}
+document.querySelector("#noteForm").onsubmit=e=>{e.preventDefault();const title=document.querySelector("#noteTitle").value.trim(),body=document.querySelector("#noteBody").value.trim();if(!title||!body)return;notes.unshift({id:Date.now(),title,body,created:new Date().toISOString()});saveStore("schoolCalendarNotes",notes);document.querySelector("#noteForm").reset();renderNotes();};
+function renderNotes(){
+ const host=document.querySelector("#notesList");host.innerHTML="";if(!notes.length){host.innerHTML='<div class="empty">Заметок пока нет. Добавь первую выше.</div>';return;}
+ notes.forEach(n=>{const card=document.createElement("article");card.className="note-card";const title=document.createElement("h3");title.textContent=n.title;const body=document.createElement("p");body.textContent=n.body;const date=document.createElement("small");date.textContent=new Date(n.created).toLocaleDateString("ru-RU");const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=()=>{notes=notes.filter(x=>x.id!==n.id);saveStore("schoolCalendarNotes",notes);renderNotes();};card.append(title,body,date,del);host.append(card);});
+}
+document.querySelector("#refresh").onclick=loadSchedule;
+document.querySelector("#reloadApp").onclick=async()=>{const button=document.querySelector("#reloadApp");button.disabled=true;button.textContent="Проверяю…";try{if("serviceWorker"in navigator){const registration=await navigator.serviceWorker.getRegistration("./");if(registration){await registration.update();if(registration.waiting)registration.waiting.postMessage({type:"SKIP_WAITING"});}}}catch(error){console.warn(error);}window.location.reload();};
 document.querySelector("#prevWeek").onclick=()=>shiftWeek(-1);
 document.querySelector("#nextWeek").onclick=()=>shiftWeek(1);
-db.channel("schedule-live").on("postgres_changes",{event:"*",schema:"public",table:"schedule_entries"},()=>load()).subscribe();
-tick();setInterval(tick,1000);setInterval(renderLessons,30000);renderDays();renderBells();load();
-if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));
+db.channel("schedule-live").on("postgres_changes",{event:"*",schema:"public",table:"schedule_entries"},()=>loadSchedule()).subscribe();
+tick();setInterval(tick,1000);setInterval(renderLessons,30000);renderDays();renderBells();renderCalendar();renderSelectedEvents();renderNotes();loadSchedule();loadCloudEvents();scheduleNotifications();
+if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").then(()=>scheduleNotifications()).catch(console.warn));
