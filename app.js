@@ -462,7 +462,7 @@ async function loadClassAccess(){
  document.querySelector("#globalAdminArea").hidden=!isAdmin;
  document.querySelector("#ownerClassArea").hidden=true;
  document.querySelector("#joinClassArea").hidden=isAdmin;
- document.querySelector("#classRoleLabel").textContent=isAdmin?"Главный администратор":"Участник";
+ document.querySelector("#classRoleLabel").textContent=isAdmin?"Главный администратор всех классов":"Участник";
  document.querySelector("#classAccessPanel .panel-head h2").textContent=isAdmin?"Управление приложением":"Класс "+(userProfile?.class_name||"");
  if(isAdmin){const {data:adminMembership}=await db.from("class_members").select("group_id,member_role").eq("user_id",currentUser.id).maybeSingle();activeClassGroupId=adminMembership?.group_id||null;await loadAdminClasses();return;}
  const {data:membership,error}=await db.from("class_members").select("group_id,member_role").eq("user_id",currentUser.id).maybeSingle();
