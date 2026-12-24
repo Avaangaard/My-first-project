@@ -7,6 +7,11 @@
     el.textContent=text; el.dataset.state=state||"neutral";
   };
   const rows = [
+    ["Навигация и вкладки",()=>{
+      const buttons=[...document.querySelectorAll(".tab-btn[data-tab]")];
+      const missing=buttons.filter(button=>!document.getElementById(button.dataset.tab+"View"));
+      return missing.length?"Не найдены разделы: "+missing.map(button=>button.dataset.tab).join(", "):"Связи вкладок проверены ("+buttons.length+")";
+    }],
     ["Интернет-соединение",()=>navigator.onLine?"Подключено":"Нет соединения"],
     ["Авторизация",async()=> {
       try {
