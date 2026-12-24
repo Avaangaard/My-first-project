@@ -14,6 +14,7 @@
     management: "Управление",
     profile: "Мой профиль",
     optimization: "Оптимизация",
+    interfaceSettings: "Настройки интерфейса",
     controlCenter: "Центр управления"
   };
   let userKey = "guest";
@@ -126,7 +127,7 @@
   }
 
   function installPanel() {
-    const form = document.querySelector("#profileSettingsForm");
+    const form = document.querySelector("#interfaceSettingsForm");
     if (!form || document.querySelector("#personalNavSettings")) return;
     const section = document.createElement("section");
     section.id = "personalNavSettings";
