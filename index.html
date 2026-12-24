@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#111318"><meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="./calendar-icon.svg"><link rel="icon" type="image/svg+xml" href="./calendar-icon.svg"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="interface-settings.css"><link rel="stylesheet" href="optimization.css"><link rel="stylesheet" href="premium.css">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="./calendar-icon.svg"><link rel="icon" type="image/svg+xml" href="./calendar-icon.svg"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="interface-settings.css"><link rel="stylesheet" href="optimization.css"><link rel="stylesheet" href="premium.css"><link rel="stylesheet" href="school-hub-2.css">
   <title>School Hub · 10А</title>
 </head>
 <body>
@@ -139,6 +139,68 @@
       <section class="panel"><div class="panel-head"><h2>Мои заметки</h2></div><div id="notesList" class="notes-list"></div></section>
     </section>
 
+    <section id="school2View" class="tab-view extra-view" hidden>
+      <section class="sh20-hero">
+        <div class="eyebrow">SCHOOL HUB · NEXT GENERATION</div>
+        <h2>Учёба под контролем</h2>
+        <p>Личный журнал, фокус-сессии, достижения и синхронизация между устройствами.</p>
+        <div id="sh20SyncStatus" role="status">Подключаю личное пространство…</div>
+      </section>
+      <div class="sh20-grid">
+        <section class="sh20-panel">
+          <div class="eyebrow">ФОКУС</div><h3>Режим учёбы</h3>
+          <label>Предмет<input id="sh20StudySubject" maxlength="80" placeholder="Например, физика"></label>
+          <div id="sh20Timer" class="sh20-timer" aria-live="off">25:00</div>
+          <div class="sh20-actions"><button id="sh20TimerStart" class="primary-btn" type="button">Старт</button><button id="sh20TimerPause" class="ghost" type="button">Пауза</button></div>
+          <div class="sh20-actions"><button id="sh20TimerReset" class="ghost" type="button">Сбросить</button><button id="sh20TimerBreak" class="ghost" type="button">Перерыв 5 мин</button></div>
+          <p id="sh20TimerStatus" class="sh20-muted" role="status">25 минут фокуса · 5 минут отдыха.</p>
+          <div class="sh20-stats"><div class="sh20-stat"><strong id="sh20StudyCount">0</strong><small>Сессий</small></div><div class="sh20-stat"><strong id="sh20StudyMinutes">0</strong><small>Минут учёбы</small></div></div>
+        </section>
+        <section class="sh20-panel">
+          <div class="eyebrow">ЛИЧНЫЙ ЖУРНАЛ</div><h3>Мои оценки</h3>
+          <p class="sh20-muted">Записи видны только в твоём аккаунте и синхронизируются между устройствами.</p>
+          <form id="sh20GradeForm" class="inline-form">
+            <label>Предмет<input id="sh20GradeSubject" maxlength="80" required placeholder="Математика"></label>
+            <div class="form-row"><label>Оценка<input id="sh20GradeValue" maxlength="12" required placeholder="5"></label><label>Дата<input id="sh20GradeDate" type="date" required></label></div>
+            <label>Комментарий<input id="sh20GradeNote" maxlength="500" placeholder="Необязательно"></label>
+            <button class="primary-btn" type="submit">Добавить запись</button>
+          </form>
+          <div id="sh20Grades" class="sh20-grade-list"></div>
+        </section>
+        <section class="sh20-panel">
+          <div class="eyebrow">ПРОГРЕСС</div><h3>Личные достижения</h3>
+          <p class="sh20-muted">Без рейтингов и сравнений с другими участниками.</p>
+          <div id="sh20Achievements"></div>
+        </section>
+        <section class="sh20-panel">
+          <div class="eyebrow">РЕЗЕРВНАЯ КОПИЯ</div><h3>Сохранность данных</h3>
+          <p class="sh20-muted">Экспортируй личные оценки, заметки и учебные сессии. Копия не содержит пароль или токен авторизации.</p>
+          <div class="sh20-actions"><button id="sh20BackupExport" class="primary-btn" type="button">Создать копию</button></div>
+          <label>Восстановить из файла<input id="sh20BackupFile" type="file" accept="application/json,.json"></label>
+          <p id="sh20BackupStatus" role="status" class="sh20-muted"></p>
+        </section>
+        <section class="sh20-panel">
+          <div class="eyebrow">ДОСТУПНОСТЬ</div><h3>Удобство интерфейса</h3>
+          <div class="sh20-accessibility">
+            <label><input id="sh20LargeText" type="checkbox"> Увеличенный текст</label>
+            <label><input id="sh20HighContrast" type="checkbox"> Повышенный контраст</label>
+            <label><input id="sh20ReduceMotion" type="checkbox"> Уменьшить анимацию</label>
+          </div>
+        </section>
+        <section class="sh20-panel">
+          <div class="eyebrow">МИНИ-ВИДЖЕТ</div><h3>Твой день</h3>
+          <p class="sh20-muted">Компактная карточка внутри School Hub с ближайшими учебными делами.</p>
+          <div class="sh20-stat"><strong id="sh20WidgetLessons">—</strong><small>Уроков сегодня</small></div>
+          <div class="sh20-stat"><strong id="sh20WidgetHomework">—</strong><small>Заданий к выполнению</small></div>
+          <p class="sh20-muted">Системные виджеты iOS требуют отдельного нативного приложения; эта карточка работает внутри веб-приложения.</p>
+        </section>
+        <section class="sh20-panel">
+          <div class="eyebrow">AI-ПОМОЩНИК</div><h3>Учебный ассистент</h3>
+          <p class="sh20-muted">Подключение генеративного AI пока не активировано: для него нужен серверный endpoint и секрет провайдера. Ключ нельзя помещать в браузерный код. После настройки интеграция сможет объяснять темы и помогать с планом подготовки.</p>
+          <button class="ghost" type="button" disabled>AI-интеграция ожидает серверной настройки</button>
+        </section>
+      </div>
+    </section>
     <section id="homeworkView" class="tab-view extra-view" hidden>
       <section class="panel">
         <div class="panel-head"><div><div class="eyebrow">ОБЩИЕ ЗАДАНИЯ КЛАССА</div><h2>Домашние задания</h2></div><button id="homeworkRefresh" class="ghost" type="button">↻ Обновить</button></div>
@@ -163,6 +225,8 @@
         <div id="chatMessages" class="chat-messages"><div class="empty">Загрузка сообщений…</div></div>
         <div id="chatReplyPreview" class="chat-reply-preview" hidden><span id="chatReplyText"></span><button id="chatReplyCancel" class="ghost" type="button">Отмена</button></div>
         <form id="chatForm" class="chat-form"><textarea id="chatMessageInput" rows="2" maxlength="2000" placeholder="Напиши сообщение классу…" required></textarea><button class="primary-btn" type="submit">Отправить</button></form>
+        <div class="sh20-chat-tools"><label class="ghost sh20-file-label">＋ Файл или фото<input id="sh20ChatFile" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain,.doc,.docx,audio/*"></label><button id="sh20VoiceRecord" class="ghost" type="button">● Записать голосовое</button></div>
+        <section class="sh20-polls-panel"><div class="panel-head"><h3>Опросы класса</h3></div><form id="sh20PollForm" class="inline-form"><label>Вопрос<input id="sh20PollQuestion" maxlength="180" required placeholder="Например, когда удобнее встретиться?"></label><label>Варианты ответа (каждый с новой строки)<textarea id="sh20PollOptions" rows="3" maxlength="450" required placeholder="После уроков\nВ выходные"></textarea></label><button class="ghost" type="submit">Создать опрос</button></form><div id="sh20Polls"></div></section>
         <div id="chatStatus" class="auth-message">Сообщения видны участникам класса. Создатель платформы может переключаться между чатами.</div>
       </section>
     </section>
@@ -231,6 +295,7 @@
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script src="homework.js"></script>
   <script src="app.js"></script>
+  <script src="school-hub-2.js"></script>
   <script src="interface-settings.js"></script>
   <script src="optimization.js"></script>
 </body></html>

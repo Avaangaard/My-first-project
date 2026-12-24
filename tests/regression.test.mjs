@@ -24,5 +24,47 @@ test("RLS hardening removes the broad permissive policy", () => {
  assert.match(migration,/create policy "Users manage their own calendar events"/);
  assert.match(migration,/create policy "Class members read homework"/);
 });
-test("service worker cache version is advanced", () => { assert.match(sw,/school-schedule-calendar-v31/); for(const asset of ["app.js","interface-settings.js","optimization.js","homework.js","premium.css"])assert.ok(sw.includes(asset)); });
+test("service worker cache version is advanced", () => { assert.match(sw,/school-schedule-calendar-v32/); for(const asset of ["app.js","interface-settings.js","optimization.js","homework.js","premium.css"])assert.ok(sw.includes(asset)); });
 test("auth screen does not promise a non-existent guest mode", () => { assert.doesNotMatch(html,/Можно продолжить как гость/); });
+
+test("School Hub 2.0 adds private learning data and safe chat media", () => {
+ const migration = read("../supabase/migrations/20261224232200_school_hub_2_0_personal_learning_and_class_media.sql");
+ const module = read("../school-hub-2.js");
+ assert.match(migration,/personal_grade_entries/);
+ assert.match(migration,/personal_study_sessions/);
+ assert.match(migration,/personal_notes/);
+ assert.match(migration,/class_polls/);
+ assert.match(migration,/class_message_attachments/);
+ assert.match(migration,/enable row level security/);
+ assert.match(migration,/private\.can_access_class/);
+ assert.match(module,/persist|syncQueue/);
+ assert.match(module,/createSignedUrl/);
+ assert.match(module,/MediaRecorder/);
+});
+test("School Hub 2.0 is wired into navigation and accessible UI", () => {
+ const html = read("../index.html");
+ const app = read("../app.js");
+ const sw = read("../sw.js");
+ assert.match(html,/id="school2View"/);
+ assert.match(html,/id="sh20GradeForm"/);
+ assert.match(html,/id="sh20PollForm"/);
+ assert.match(html,/id="sh20VoiceRecord"/);
+ assert.match(app,/\["school2","✦","School Hub 2\.0"\]/);
+ assert.match(app,/schoolhub:notes-synced/);
+ assert.match(sw,/school-schedule-calendar-v32/);
+ assert.match(sw,/school-hub-2\.js/);
+});
+
+test("School Hub 2.0 keeps personal data scoped when the signed-in account changes", () => {
+ const module = read("../school-hub-2.js");
+ assert.match(module,/onAuthStateChange/);
+ assert.match(module,/nextUser\?\.id===user\?\.id/);
+ assert.match(module,/if\(!user\) return/);
+ assert.match(module,/setSchoolNotes/);
+});
+
+test("Offline note loading still hydrates the account-scoped notes view", () => {
+ const module = read("../school-hub-2.js");
+ assert.match(module,/if\(!navigator\.onLine\)\{window\.setSchoolNotes\?\.\(notes\)/);
+ assert.match(module,/schoolCalendarNotes_.*user\.id/);
+});

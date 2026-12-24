@@ -1,0 +1,42 @@
+/* School Hub 2.0 — premium learning workspace */
+.sh20-hero{padding:22px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:24px;background:radial-gradient(circle at 90% 10%,color-mix(in srgb,var(--accent) 24%,transparent),transparent 42%),linear-gradient(135deg,var(--panel),color-mix(in srgb,var(--panel) 82%,var(--accent) 18%));margin-bottom:14px}
+.sh20-hero h2{margin:6px 0;font-size:clamp(24px,5vw,34px);letter-spacing:-.04em}
+.sh20-hero p,.sh20-muted{color:var(--muted)}
+.sh20-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sh20-panel{padding:17px;border:1px solid var(--line);border-radius:20px;background:var(--panel);min-width:0}
+.sh20-panel h3{margin:0 0 12px}
+.sh20-timer{text-align:center;font-size:clamp(46px,12vw,70px);font-weight:800;letter-spacing:-.06em;font-variant-numeric:tabular-nums;padding:14px 0;color:var(--accent)}
+.sh20-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sh20-actions button{flex:1;min-width:90px}
+.sh20-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.sh20-stat{padding:12px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--panel) 86%,var(--accent) 14%)}
+.sh20-stat strong{display:block;font-size:24px;color:var(--accent)}
+.sh20-stat small{color:var(--muted)}
+.sh20-grade{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.sh20-grade-info{display:grid;gap:3px;min-width:0;flex:1}
+.sh20-grade-info small{color:var(--muted);overflow-wrap:anywhere}
+.sh20-grade-value{font-size:20px;color:var(--accent);min-width:34px;text-align:center}
+.sh20-remove{padding:6px 9px;font-size:11px}
+.sh20-achievement{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:14px;margin:8px 0;opacity:.72}
+.sh20-achievement.earned{opacity:1;border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:color-mix(in srgb,var(--accent) 9%,var(--panel))}
+.sh20-achievement-icon{font-size:22px;color:var(--accent)}
+.sh20-achievement div{display:grid;gap:3px;flex:1}
+.sh20-achievement small,.sh20-achievement-state{font-size:11px;color:var(--muted)}
+.sh20-achievement-state{white-space:nowrap}
+.sh20-poll{padding:13px;border:1px solid var(--line);border-radius:15px;margin:9px 0}
+.sh20-poll h3{font-size:15px}
+.sh20-poll-option{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+.sh20-poll-option span{flex:1}
+.sh20-poll-option small{color:var(--accent);font-weight:700}
+.sh20-poll-meta{color:var(--muted)}
+.sh20-attachment{display:grid;gap:6px;margin-top:8px;padding:9px;border:1px solid var(--line);border-radius:10px}
+.sh20-attachment a{color:var(--accent);overflow-wrap:anywhere;font-size:12px}
+.sh20-attachment audio{width:min(100%,280px)}
+.sh20-accessibility{display:grid;gap:10px}
+.sh20-accessibility label{display:flex;gap:10px;align-items:center}
+.sh20-high-contrast{--line:color-mix(in srgb,var(--text) 45%,transparent);--muted:color-mix(in srgb,var(--text) 82%,var(--bg))}
+.sh20-large-text{font-size:1.08rem}
+.sh20-large-text .auth-copy,.sh20-large-text .muted,.sh20-large-text label{font-size:1rem}
+#sh20SyncStatus{font-size:12px;color:var(--muted);margin:10px 0}
+@media(max-width:640px){.sh20-grid{grid-template-columns:1fr}.sh20-panel{padding:14px}.sh20-achievement-state{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.sh20-panel,.sh20-grade,.sh20-achievement{transition:none!important}}
