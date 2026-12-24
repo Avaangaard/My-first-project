@@ -159,14 +159,14 @@ async function loadSchedule(){
  if(!navigator.onLine){entries=cachedWeek;document.querySelector("#cloudState").textContent=cachedWeek.length?"Офлайн · сохранённое расписание":"Офлайн · эта неделя ещё не загружена";renderLessons();scheduleSmartNotifications();loadHistory();return;}
  document.querySelector("#cloudState").textContent="Синхронизация…";const {data,error}=await (currentUser&&userProfile?.schedule_mode==="personal"?db.from("user_schedule_entries").select("*").gte("lesson_date",from).lte("lesson_date",to).order("lesson_date").order("lesson_number"):db.from("schedule_entries").select("*").eq("class_name","10А").gte("lesson_date",from).lte("lesson_date",to).order("lesson_date").order("lesson_number"));
  if(error){console.error(error);entries=cachedWeek;document.querySelector("#cloudState").textContent=cachedWeek.length?"Нет связи · показана сохранённая неделя":"Ошибка соединения · нет сохранённых данных";renderLessons();scheduleSmartNotifications();loadHistory();return;}
- entries=data||[];saveStore(cacheKey,mergeCacheRows(saved,entries,x=>x.lesson_date+":"+x.lesson_number));document.querySelector("#cloudState").textContent="Обновлено из облака";renderLessons();scheduleSmartNotifications();loadHistory();
+ entries=data||[];saveStore(cacheKey,[...saved.filter(x=>x.lesson_date<from||x.lesson_date>to),...entries]);document.querySelector("#cloudState").textContent="Обновлено из облака";renderLessons();scheduleSmartNotifications();loadHistory();
 }
 async function loadCloudEvents(){
  const from=new Date(monthCursor.getFullYear(),monthCursor.getMonth(),1);const to=new Date(from.getFullYear(),from.getMonth()+2,0);const cloudKey="calendarCloudEvents_"+(currentUser?"10A":"guest");const personalKey="calendarPersonalEvents_"+cacheScope();cloudEvents=[];personalEvents=[];
  if(!navigator.onLine){cloudEvents=readStore(cloudKey,[]).filter(x=>x.event_date>=iso(from)&&x.event_date<=iso(to));personalEvents=readStore(personalKey,[]).filter(x=>x.event_date>=iso(from)&&x.event_date<=iso(to));}
  else{
-  if(!currentUser||userProfile?.schedule_mode==="shared_10a"){const r=await db.from("schedule_events").select("*").eq("class_name","10А").gte("event_date",iso(from)).lte("event_date",iso(to)).order("event_date");if(!r.error){cloudEvents=r.data||[];saveStore(cloudKey,mergeCacheRows(readStore(cloudKey,[]),cloudEvents,x=>String(x.id)));}else cloudEvents=readStore(cloudKey,[]).filter(x=>x.event_date>=iso(from)&&x.event_date<=iso(to));}
-  if(currentUser){const r=await db.from("user_calendar_events").select("*").gte("event_date",iso(from)).lte("event_date",iso(to)).order("event_date");if(!r.error){personalEvents=r.data||[];saveStore(personalKey,mergeCacheRows(readStore(personalKey,[]),personalEvents,x=>String(x.id)));}else personalEvents=readStore(personalKey,[]).filter(x=>x.event_date>=iso(from)&&x.event_date<=iso(to));}
+  if(!currentUser||userProfile?.schedule_mode==="shared_10a"){const r=await db.from("schedule_events").select("*").eq("class_name","10А").gte("event_date",iso(from)).lte("event_date",iso(to)).order("event_date");if(!r.error){cloudEvents=r.data||[];saveStore(cloudKey,[...readStore(cloudKey,[]).filter(x=>x.event_date<iso(from)||x.event_date>iso(to)),...cloudEvents]);}else cloudEvents=readStore(cloudKey,[]).filter(x=>x.event_date>=iso(from)&&x.event_date<=iso(to));}
+  if(currentUser){const r=await db.from("user_calendar_events").select("*").gte("event_date",iso(from)).lte("event_date",iso(to)).order("event_date");if(!r.error){personalEvents=r.data||[];saveStore(personalKey,[...readStore(personalKey,[]).filter(x=>x.event_date<iso(from)||x.event_date>iso(to)),...personalEvents]);}else personalEvents=readStore(personalKey,[]).filter(x=>x.event_date>=iso(from)&&x.event_date<=iso(to));}
  }
  renderCalendar();renderSelectedEvents();scheduleSmartNotifications();loadHistory();
 }
@@ -359,7 +359,7 @@ db.channel("calendar-live").on("postgres_changes",{event:"*",schema:"public",tab
 async function getProfile(user){const {data,error}=await db.from("user_profiles").select("*").eq("user_id",user.id).maybeSingle();if(error)throw error;return data;}
 async function loadClassAccess(){
  const panel=document.querySelector("#classAccessPanel");
- if(!currentUser){panel.hidden=true;return;}
+ if(!currentUser||!navigator.onLine){panel.hidden=true;return;}
  panel.hidden=false;
  const {data:isAdmin,error:adminError}=await db.rpc("is_app_admin");
  if(adminError){document.querySelector("#classRoleLabel").textContent="Проверка прав не удалась";return;}
