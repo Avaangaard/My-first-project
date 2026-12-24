@@ -4,13 +4,14 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#111318"><meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css">
+  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="./calendar-icon.svg"><link rel="icon" type="image/svg+xml" href="./calendar-icon.svg"><link rel="stylesheet" href="styles.css">
   <title>School Schedule · 10А</title>
 </head>
 <body>
   <main class="shell">
     <header><div><div class="eyebrow">SCHOOL SCHEDULE</div><h1>Расписание <span>10А</span></h1></div><div class="live"><i></i> Облако</div></header>
     <section class="clock-card"><div><div id="today" class="muted">Загрузка даты…</div><div id="clock" class="clock">--:--</div></div><div class="cloud-state" id="cloudState">Подключение…</div></section>
+    <div class="week-nav"><button id="prevWeek" class="week-btn" aria-label="Предыдущая неделя">‹</button><span id="weekLabel"></span><button id="nextWeek" class="week-btn" aria-label="Следующая неделя">›</button></div>
     <nav id="days" class="days" aria-label="Дни недели"></nav>
     <section class="panel">
       <div class="panel-head"><div><div class="eyebrow">ПЛАН НА ДЕНЬ</div><h2 id="dayTitle">Сегодня</h2></div><button id="refresh" class="ghost">↻ Обновить</button></div>
