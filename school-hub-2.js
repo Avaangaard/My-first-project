@@ -60,9 +60,9 @@
     if(!user) return;
     const local=(()=>{try{return JSON.parse(localStorage.getItem(localNotesKey())||"[]");}catch{return [];}})();
     notes=Array.isArray(local)?local:[];
-    if(!navigator.onLine) return;
+    if(!navigator.onLine){window.setSchoolNotes?.(notes);renderAchievements();return;}
     const {data,error}=await db().from("personal_notes").select("id,title,body,created_at").eq("user_id",user.id).order("updated_at",{ascending:false}).limit(500);
-    if(error) return;
+    if(error){window.setSchoolNotes?.(notes);renderAchievements();return;}
     const cloud=data||[];
     const cloudIds=new Set(cloud.map(x=>x.id));
     const localMapped=notes.map(n=>({...n,id:typeof n.id==="string"?n.id:uid(),created_at:n.created_at||n.created||new Date().toISOString()}));
