@@ -464,11 +464,48 @@ async function loadClassAccess(){
  document.querySelector("#joinClassArea").hidden=isAdmin;
  document.querySelector("#classRoleLabel").textContent=isAdmin?"Главный администратор всех классов":"Участник";
  document.querySelector("#classAccessPanel .panel-head h2").textContent=isAdmin?"Управление приложением":"Класс "+(userProfile?.class_name||"");
- if(isAdmin){const {data:adminMembership}=await db.from("class_members").select("group_id,member_role").eq("user_id",currentUser.id).maybeSingle();activeClassGroupId=adminMembership?.group_id||null;await loadAdminClasses();return;}
+ if(isAdmin){await loadPlatformRoles();const {data:adminMembership}=await db.from("class_members").select("group_id,member_role").eq("user_id",currentUser.id).maybeSingle();activeClassGroupId=adminMembership?.group_id||null;await loadAdminClasses();return;}
  const {data:membership,error}=await db.from("class_members").select("group_id,member_role").eq("user_id",currentUser.id).maybeSingle();
  if(error){document.querySelector("#classRoleLabel").textContent="Проверка доступа не удалась";return;}
  if(membership){activeClassGroupId=membership.group_id;const owner=membership.member_role==="owner";document.querySelector("#ownerClassArea").hidden=!owner;document.querySelector("#joinClassArea").hidden=true;document.querySelector("#classRoleLabel").textContent=(owner?"Владелец · ":"Участник ")+(userProfile?.class_name||"");document.querySelector("#chatClassLabel").textContent=userProfile?.class_name||"Класс";}else{activeClassGroupId=null;document.querySelector("#ownerClassArea").hidden=true;document.querySelector("#joinClassArea").hidden=false;}
 } 
+
+async function loadPlatformRoles(){
+ const list=document.querySelector("#platformRoleList"), userSelect=document.querySelector("#platformRoleUser"), form=document.querySelector("#platformRoleForm");
+ if(!list||!userSelect||!form)return;
+ const creator=currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5";
+ form.hidden=!creator;
+ list.textContent="Загружаю пользователей…";
+ const {data,error}=await db.rpc("admin_list_platform_users");
+ if(error){list.textContent="Не удалось загрузить роли: "+error.message;return;}
+ userSelect.innerHTML='<option value="">Выбери пользователя…</option>';
+ data.forEach(u=>{if(u.role!=="creator"){const o=document.createElement("option");o.value=u.user_id;o.textContent=(u.display_name||"Пользователь")+" · "+u.email;userSelect.append(o);}});
+ list.innerHTML="";
+ const names={creator:"Создатель платформы",admin:"Администратор платформы",moderator:"Модератор платформы",user:"Участник"};
+ data.forEach(u=>{
+  const row=document.createElement("article");row.className="request-card";
+  const name=document.createElement("strong");name.textContent=u.display_name||"Пользователь";
+  const email=document.createElement("small");email.textContent=u.email||"Без email";
+  const role=document.createElement("div");role.className="role-pill";role.textContent=names[u.role]||"Участник";
+  if(u.role==="creator")role.classList.add("creator-role");
+  row.append(name,email,role);
+  if(creator&&u.role!=="creator"){
+   const actions=document.createElement("div");actions.className="request-actions";
+   const edit=document.createElement("button");edit.className="ghost";edit.type="button";edit.textContent="Изменить роль";
+   edit.onclick=()=>{userSelect.value=u.user_id;document.querySelector("#platformRoleChoice").value=u.role==="user"?"admin":u.role==="admin"?"moderator":"user";document.querySelector("#platformRoleMessage").textContent="Выбрана учётная запись: "+u.email;};
+   actions.append(edit);row.append(actions);
+  }
+  list.append(row);
+ });
+ form.onsubmit=async e=>{
+  e.preventDefault();const userId=userSelect.value,role=document.querySelector("#platformRoleChoice").value,msg=document.querySelector("#platformRoleMessage");
+  if(!userId){msg.textContent="Сначала выбери пользователя.";return;}
+  msg.textContent="Сохраняю роль…";
+  const {error}=await db.rpc("admin_set_platform_role",{p_user_id:userId,p_role:role});
+  if(error){msg.textContent="Не удалось изменить роль: "+error.message;return;}
+  msg.textContent="Роль успешно обновлена.";await loadPlatformRoles();
+ };
+}
 async function loadAdminClasses(){
  const host=document.querySelector("#adminClassList");
  host.textContent="Загружаю классы…";
