@@ -54,3 +54,11 @@ test("School Hub 2.0 is wired into navigation and accessible UI", () => {
  assert.match(sw,/school-schedule-calendar-v32/);
  assert.match(sw,/school-hub-2\.js/);
 });
+
+test("School Hub 2.0 keeps personal data scoped when the signed-in account changes", () => {
+ const module = read("../school-hub-2.js");
+ assert.match(module,/onAuthStateChange/);
+ assert.match(module,/nextUser\?\.id===user\?\.id/);
+ assert.match(module,/if\(!user\) return/);
+ assert.match(module,/setSchoolNotes/);
+});
