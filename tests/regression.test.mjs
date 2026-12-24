@@ -24,7 +24,7 @@ test("RLS hardening removes the broad permissive policy", () => {
  assert.match(migration,/create policy "Users manage their own calendar events"/);
  assert.match(migration,/create policy "Class members read homework"/);
 });
-test("service worker cache version is advanced", () => { assert.match(sw,/school-schedule-calendar-v31/); for(const asset of ["app.js","interface-settings.js","optimization.js","homework.js","premium.css"])assert.ok(sw.includes(asset)); });
+test("service worker cache version is advanced", () => { assert.match(sw,/school-schedule-calendar-v32/); for(const asset of ["app.js","interface-settings.js","optimization.js","homework.js","premium.css"])assert.ok(sw.includes(asset)); });
 test("auth screen does not promise a non-existent guest mode", () => { assert.doesNotMatch(html,/Можно продолжить как гость/); });
 
 test("School Hub 2.0 adds private learning data and safe chat media", () => {
