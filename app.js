@@ -120,7 +120,7 @@ function activateTab(name){
  if(name==="chat")loadClassChat();
  if(name==="members")loadClassMembers();
  if(name==="notifications")loadClassNotifications();
- if(name==="calendar")renderHolidays();
+ if(name==="calendar"||name==="holidays")renderHolidays();
  if(name==="history")loadHistoryExtra();
  if(name==="profile")renderProfileSummary();
  if(name==="controlCenter"){loadControlCenter();}
