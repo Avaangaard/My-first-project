@@ -33,7 +33,7 @@ function shiftWeek(delta){
   load();
 }
 function renderLessons(){const host=document.querySelector("#lessons");const rows=entries.filter(x=>x.lesson_date===iso(selected)).sort((a,b)=>a.lesson_number-b.lesson_number);host.innerHTML="";if(!rows.length){host.innerHTML='<div class="empty">На этот день уроки пока не добавлены.</div>';return;}rows.forEach((x,i)=>{if(i&&x.lesson_number>rows[i-1].lesson_number+1){}else if(i){const prev=rows[i-1];const gap=Math.max(0,Math.round((new Date(`2000-01-01T${x.start_time}`)-new Date(`2000-01-01T${prev.end_time}`))/60000));if(gap>0){const br=document.createElement("div");br.className="break";br.textContent=`Перемена · ${gap} мин`;host.append(br);}}
-const el=document.createElement("div");el.className="lesson"+(x.status==="cancelled"?" cancelled":"");const n=document.createElement("div");n.className="num";n.textContent=x.lesson_number;const info=document.createElement("div");info.className="info";info.innerHTML=`<div class="subject"></div><div class="meta"></div>${x.status==="cancelled"?'<div class="cancel">УРОК ОТМЕНЁН</div>':""}`;info.querySelector(".subject").textContent=x.subject;info.querySelector(".meta").textContent=x.room?`Кабинет ${x.room}`:"";const time=document.createElement("div");time.className="time";time.textContent=x.start_time.slice(0,5)+"–"+x.end_time.slice(0,5);el.append(n,info,time);host.append(el);});}
+const el=document.createElement("div");const lessonEnd=new Date(`${x.lesson_date}T${x.end_time}`);const completed=x.status!=="cancelled"&&lessonEnd.getTime()<=Date.now();el.className="lesson"+(x.status==="cancelled"?" cancelled":"")+(completed?" completed":"");const n=document.createElement("div");n.className="num";n.textContent=x.lesson_number;const info=document.createElement("div");info.className="info";info.innerHTML=`<div class="subject"></div><div class="meta"></div>${x.status==="cancelled"?'<div class="cancel">УРОК ОТМЕНЁН</div>':""}`;info.querySelector(".subject").textContent=x.subject;info.querySelector(".meta").textContent=x.room?`Кабинет ${x.room}`:"";const time=document.createElement("div");time.className="time";time.textContent=x.start_time.slice(0,5)+"–"+x.end_time.slice(0,5);el.append(n,info,time);host.append(el);});}
 function renderBells(){document.querySelector("#bells").innerHTML=bellTimes.map((t,i)=>`<div class="bell"><span>${i+1} урок</span><b>${t[0]}–${t[1]}</b></div>`).join("");}
 async function load(){
   document.querySelector("#cloudState").textContent="Синхронизация…";
@@ -73,5 +73,5 @@ document.querySelector("#reloadApp").onclick=async()=>{
 document.querySelector("#prevWeek").onclick=()=>shiftWeek(-1);
 document.querySelector("#nextWeek").onclick=()=>shiftWeek(1);
 db.channel("schedule-live").on("postgres_changes",{event:"*",schema:"public",table:"schedule_entries"},()=>load()).subscribe();
-tick();setInterval(tick,1000);renderDays();renderBells();load();
+tick();setInterval(tick,1000);setInterval(renderLessons,30000);renderDays();renderBells();load();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));
