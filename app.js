@@ -55,6 +55,7 @@ const schoolBreaks=[
  {start:"2027-03-27",end:"2027-04-04",title:"Весенние школьные каникулы"},
  {start:"2027-05-27",end:"2027-08-31",title:"Летние школьные каникулы"}
 ];
+let platformUsersCache=[];
 let selected=new Date();selected.setHours(0,0,0,0);
 let monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);
 let entries=[],cloudEvents=[],personalEvents=[],currentUser=null,userProfile=null,editingLessonId=null;
@@ -166,7 +167,7 @@ async function loadHistoryExtra(){
 
 async function loadControlCenter(users){
  const host=document.querySelector("#platformStats");if(!host||currentUser?.id!=="74aceade-0c98-428a-a4b3-aeadc0dcd7d5")return;
- const rows=users||[];
+ const rows=users||platformUsersCache;
  const active=rows.filter(x=>!x.is_blocked).length,blocked=rows.length-active;
  const {data:groups,error}=await db.rpc("admin_list_classes");
  const classCount=error?0:(groups||[]).length;
@@ -554,6 +555,7 @@ async function loadPlatformRoles(){
   list.append(row);
  });
  renderPlatformAccessUsers(data);
+ platformUsersCache=data||[];await loadControlCenter(platformUsersCache);
  form.onsubmit=async e=>{
   e.preventDefault();const userId=userSelect.value,role=document.querySelector("#platformRoleChoice").value,msg=document.querySelector("#platformRoleMessage");
   if(!userId){msg.textContent="Сначала выбери пользователя.";return;}
