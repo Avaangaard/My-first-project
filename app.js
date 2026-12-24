@@ -61,7 +61,7 @@ let entries=[],cloudEvents=[];
 let localEvents=readStore("schoolCalendarEvents",[]);
 let notes=readStore("schoolCalendarNotes",[]);
 let reminderTimers=[];
-const iso=d=>\`\${d.getFullYear()}-\${String(d.getMonth()+1).padStart(2,"0")}-\${String(d.getDate()).padStart(2,"0")}\`;
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 function readStore(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback;}catch{return fallback;}}
 function saveStore(key,value){localStorage.setItem(key,JSON.stringify(value));}
 function tick(){const d=new Date();document.querySelector("#clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});document.querySelector("#today").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});}
@@ -75,7 +75,7 @@ document.querySelectorAll(".tab-btn").forEach(b=>b.addEventListener("click",()=>
 function renderDays(){
  const base=new Date(selected);base.setDate(base.getDate()-((base.getDay()+6)%7));
  const host=document.querySelector("#days");host.innerHTML="";
- for(let i=0;i<7;i++){const d=new Date(base);d.setDate(base.getDate()+i);const b=document.createElement("button");b.className="day"+(iso(d)===iso(selected)?" active":"");b.innerHTML=\`<small>\${dayNames[d.getDay()]}</small><b>\${d.getDate()}</b>\`;b.onclick=()=>{selected=d;monthCursor=new Date(d.getFullYear(),d.getMonth(),1);renderDays();renderLessons();};host.append(b);}
+ for(let i=0;i<7;i++){const d=new Date(base);d.setDate(base.getDate()+i);const b=document.createElement("button");b.className="day"+(iso(d)===iso(selected)?" active":"");b.innerHTML=`<small>${dayNames[d.getDay()]}</small><b>${d.getDate()}</b>`;b.onclick=()=>{selected=d;monthCursor=new Date(d.getFullYear(),d.getMonth(),1);renderDays();renderLessons();};host.append(b);}
  const end=new Date(base);end.setDate(end.getDate()+6);const fmt=d=>d.toLocaleDateString("ru-RU",{day:"numeric",month:"short"});
  document.querySelector("#weekLabel").textContent=fmt(base)+" — "+fmt(end);
  document.querySelector("#dayTitle").textContent=dayFull[selected.getDay()]+", "+selected.toLocaleDateString("ru-RU",{day:"numeric",month:"long"});
@@ -85,14 +85,14 @@ function renderLessons(){
  const host=document.querySelector("#lessons");const rows=entries.filter(x=>x.lesson_date===iso(selected)).sort((a,b)=>a.lesson_number-b.lesson_number);host.innerHTML="";
  if(!rows.length){host.innerHTML='<div class="empty">На этот день уроки пока не добавлены.</div>';return;}
  rows.forEach((x,i)=>{
-  if(i&&x.lesson_number>rows[i-1].lesson_number+1){}else if(i){const prev=rows[i-1];const gap=Math.max(0,Math.round((new Date(\`2000-01-01T\${x.start_time}\`)-new Date(\`2000-01-01T\${prev.end_time}\`))/60000));if(gap>0){const br=document.createElement("div");br.className="break";br.textContent=\`Перемена · \${gap} мин\`;host.append(br);}}
-  const el=document.createElement("div");const lessonEnd=new Date(\`\${x.lesson_date}T\${x.end_time}\`);const completed=x.status!=="cancelled"&&lessonEnd.getTime()<=Date.now();el.className="lesson"+(x.status==="cancelled"?" cancelled":"")+(completed?" completed":"");
-  const n=document.createElement("div");n.className="num";n.textContent=x.lesson_number;const info=document.createElement("div");info.className="info";info.innerHTML=\`<div class="subject"></div><div class="meta"></div>\${x.status==="cancelled"?'<div class="cancel">УРОК ОТМЕНЁН</div>':""}\`;info.querySelector(".subject").textContent=x.subject;info.querySelector(".meta").textContent=x.room?\`Кабинет \${x.room}\`:"";const time=document.createElement("div");time.className="time";time.textContent=x.start_time.slice(0,5)+"–"+x.end_time.slice(0,5);el.append(n,info,time);host.append(el);
+  if(i&&x.lesson_number>rows[i-1].lesson_number+1){}else if(i){const prev=rows[i-1];const gap=Math.max(0,Math.round((new Date(`2000-01-01T${x.start_time}`)-new Date(`2000-01-01T${prev.end_time}`))/60000));if(gap>0){const br=document.createElement("div");br.className="break";br.textContent=`Перемена · ${gap} мин`;host.append(br);}}
+  const el=document.createElement("div");const lessonEnd=new Date(`${x.lesson_date}T${x.end_time}`);const completed=x.status!=="cancelled"&&lessonEnd.getTime()<=Date.now();el.className="lesson"+(x.status==="cancelled"?" cancelled":"")+(completed?" completed":"");
+  const n=document.createElement("div");n.className="num";n.textContent=x.lesson_number;const info=document.createElement("div");info.className="info";info.innerHTML=`<div class="subject"></div><div class="meta"></div>${x.status==="cancelled"?'<div class="cancel">УРОК ОТМЕНЁН</div>':""}`;info.querySelector(".subject").textContent=x.subject;info.querySelector(".meta").textContent=x.room?`Кабинет ${x.room}`:"";const time=document.createElement("div");time.className="time";time.textContent=x.start_time.slice(0,5)+"–"+x.end_time.slice(0,5);el.append(n,info,time);host.append(el);
  });
 }
 function renderBells(){
  const minutes=time=>{const [h,m]=time.split(":").map(Number);return h*60+m;};
- document.querySelector("#bells").innerHTML=bellTimes.map((t,i)=>{const breakLength=i<bellTimes.length-1?minutes(bellTimes[i+1][0])-minutes(t[1]):0;return \`<div class="bell-item"><div class="bell"><span>\${i+1} урок</span><b>\${t[0]}–\${t[1]}</b></div>\${breakLength>0?\`<div class="bell-break">Перемена · \${breakLength} мин</div>\`:""}</div>\`;}).join("");
+ document.querySelector("#bells").innerHTML=bellTimes.map((t,i)=>{const breakLength=i<bellTimes.length-1?minutes(bellTimes[i+1][0])-minutes(t[1]):0;return `<div class="bell-item"><div class="bell"><span>${i+1} урок</span><b>${t[0]}–${t[1]}</b></div>${breakLength>0?`<div class="bell-break">Перемена · ${breakLength} мин</div>`:""}</div>`;}).join("");
 }
 async function loadSchedule(){
  document.querySelector("#cloudState").textContent="Синхронизация…";const start=new Date(selected);start.setDate(start.getDate()-((start.getDay()+6)%7));const end=new Date(start);end.setDate(end.getDate()+6);
@@ -110,7 +110,7 @@ function staticEventsForDate(date){
  if(fixedHolidays[key])out.push({title:fixedHolidays[key],kind:"holiday"});
  if(year===2027&&transferDays2027[key])out.push({title:transferDays2027[key],kind:"holiday"});
  if(memorialDates[key])out.push({title:memorialDates[key],kind:"memorial"});
- const day=iso(date);schoolBreaks.filter(x=>day>=x.start&&day<=x.end).forEach(x=>out.push({title:x.title,kind:"vacation",note:x.start===x.end?"":\`\${new Date(x.start+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"long"})} — \${new Date(x.end+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"long"})}\`}));
+ const day=iso(date);schoolBreaks.filter(x=>day>=x.start&&day<=x.end).forEach(x=>out.push({title:x.title,kind:"vacation",note:x.start===x.end?"":`${new Date(x.start+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"long"})} — ${new Date(x.end+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"long"})}`}));
  return out;
 }
 function allEventsForDate(date){
@@ -125,7 +125,7 @@ function renderCalendar(){
  for(let i=0;i<offset;i++){const blank=document.createElement("div");blank.className="calendar-cell blank";host.append(blank);}
  for(let n=1;n<=total;n++){
   const d=new Date(y,m,n),events=allEventsForDate(d),cell=document.createElement("button");cell.className="calendar-cell"+(iso(d)===iso(selected)?" selected":"")+(iso(d)===iso(new Date())?" today":"");
-  cell.innerHTML=\`<span>\${n}</span><i class="cell-dots"></i>\`;
+  cell.innerHTML=`<span>${n}</span><i class="cell-dots"></i>`;
   const dots=cell.querySelector(".cell-dots");const kinds=[...new Set(events.map(e=>e.kind))];kinds.slice(0,3).forEach(kind=>{const dot=document.createElement("i");dot.className="dot "+(kind==="holiday"||kind==="memorial"?"holiday-dot":kind==="vacation"?"vacation-dot":"plan-dot");dots.append(dot);});
   cell.title=events.map(e=>e.title).join(", ");cell.onclick=()=>{selected=d;renderCalendar();renderSelectedEvents();};host.append(cell);
  }
