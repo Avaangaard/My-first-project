@@ -66,6 +66,33 @@ const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${Str
 function readStore(key,fallback){try{return JSON.parse(localStorage.getItem(key))||fallback;}catch{return fallback;}}
 function saveStore(key,value){localStorage.setItem(key,JSON.stringify(value));}
 function scopedKey(key){return currentUser?key+"_"+currentUser.id:key;}
+
+function applyTheme(theme){
+ const selectedTheme=theme==="light"?"light":"dark";
+ document.body.dataset.theme=selectedTheme;
+ const button=document.querySelector("#themeToggle");
+ if(button){button.textContent=selectedTheme==="dark"?"☀ Светлая тема":"☾ Тёмная тема";button.setAttribute("aria-label",selectedTheme==="dark"?"Включить светлую тему":"Включить тёмную тему");}
+ localStorage.setItem("calendarTheme",selectedTheme);
+}
+document.querySelector("#themeToggle").onclick=()=>applyTheme(document.body.dataset.theme==="dark"?"light":"dark");
+applyTheme(localStorage.getItem("calendarTheme")||"dark");
+
+function restoreOwnerInvite(){
+ if(!currentUser)return;
+ const saved=readStore("calendarOwnerInvite_"+currentUser.id,null);
+ const code=saved?.code,link=saved?.link;
+ if(code&&link){
+  document.querySelector("#ownerJoinCode").textContent=code;
+  document.querySelector("#ownerInviteLink").value=link;
+  document.querySelector("#ownerInviteRow").hidden=false;
+  document.querySelector("#generateJoinCode").textContent="Сменить код";
+  document.querySelector("#ownerClassMessage").textContent="Текущий код и ссылка сохранены на этом устройстве.";
+ }else{
+  document.querySelector("#ownerJoinCode").textContent="Код ещё не сохранён";
+  document.querySelector("#ownerInviteRow").hidden=true;
+  document.querySelector("#generateJoinCode").textContent="Создать код";
+ }
+}
 function tick(){const d=new Date();document.querySelector("#clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});document.querySelector("#today").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});renderNextLesson();}
 function activateTab(name){
  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
@@ -332,7 +359,7 @@ async function loadClassAccess(){
  document.querySelector("#ownerClassArea").hidden=!owner;
  document.querySelector("#joinClassArea").hidden=owner||member;
  document.querySelector("#classRoleLabel").textContent=owner?"Владелец":member?"Участник":"Не в группе";
- if(owner) await loadOwnerRequests();
+ if(owner){restoreOwnerInvite();await loadOwnerRequests();}
  if(member&&!owner) document.querySelector("#classRoleLabel").textContent="Участник 10А";
 }
 function subscribeOwnerRequests(groupId){
@@ -384,7 +411,7 @@ async function reviewJoinRequest(id,approve,button){
  await loadOwnerRequests();
 }
 document.querySelector("#generateJoinCode").onclick=async()=>{
- const button=document.querySelector("#generateJoinCode");button.disabled=true;button.textContent="Создаю…";
+ const button=document.querySelector("#generateJoinCode");if(!window.confirm("Создать новый код? Предыдущая пригласительная ссылка перестанет работать."))return;button.disabled=true;button.textContent="Создаю…";
  const {data,error}=await db.rpc("rotate_my_class_join_code");button.disabled=false;button.textContent="Создать новый код";
  if(error){document.querySelector("#ownerClassMessage").textContent="Не удалось создать код: "+error.message;return;}
  document.querySelector("#ownerJoinCode").textContent=data;
