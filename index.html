@@ -90,6 +90,31 @@
       </section>
       <section class="panel"><div class="panel-head"><h2>Мои заметки</h2></div><div id="notesList" class="notes-list"></div></section>
     </section>
+
+    <section id="chatView" class="tab-view extra-view" hidden>
+      <section class="panel">
+        <div class="panel-head"><div><div class="eyebrow">ОБЩЕНИЕ 10А</div><h2>Чат класса</h2></div><span class="class-role" id="chatClassLabel">Класс</span></div>
+        <div id="chatMessages" class="chat-messages"><div class="empty">Загрузка сообщений…</div></div>
+        <form id="chatForm" class="chat-form"><textarea id="chatMessageInput" rows="2" maxlength="2000" placeholder="Напиши сообщение классу…" required></textarea><button class="primary-btn" type="submit">Отправить</button></form>
+        <div id="chatStatus" class="auth-message">Сообщения видны только участникам твоего класса.</div>
+      </section>
+    </section>
+    <section id="membersView" class="tab-view extra-view" hidden>
+      <section class="panel"><div class="panel-head"><div><div class="eyebrow">СОСТАВ КЛАССА</div><h2>Участники</h2></div><span id="memberCount" class="class-role">0</span></div><div id="classMembersList" class="member-list"><div class="empty">Загрузка участников…</div></div></section>
+    </section>
+    <section id="notificationsView" class="tab-view extra-view" hidden>
+      <section class="panel"><div class="panel-head"><div><div class="eyebrow">ВАЖНЫЕ СОБЫТИЯ</div><h2>Уведомления</h2></div><button id="refreshClassNotifications" class="ghost" type="button">Обновить</button></div><div id="classNotificationsList" class="notification-list"><div class="empty">Загрузка уведомлений…</div></div></section>
+    </section>
+    <section id="holidaysView" class="tab-view extra-view" hidden>
+      <section class="panel"><div class="panel-head"><div><div class="eyebrow">РОССИЯ</div><h2>Праздники и памятные даты</h2></div></div><div id="holidaysList" class="holiday-list"></div></section>
+      <section class="panel"><div class="panel-head"><div><div class="eyebrow">ШКОЛЬНЫЙ КАЛЕНДАРЬ</div><h2>Каникулы</h2></div></div><div id="schoolBreaksList" class="holiday-list"></div><p class="auth-copy">Даты школьных каникул являются ориентировочными и могут отличаться в зависимости от решения школы.</p></section>
+    </section>
+    <section id="managementView" class="tab-view extra-view" hidden>
+      <section class="panel"><div class="panel-head"><div><div class="eyebrow">АДМИНИСТРИРОВАНИЕ</div><h2>Управление классом</h2></div></div><p class="auth-copy">Заявки, приглашения, участники и управление классами доступны ниже согласно твоим правам.</p><button id="openClassManagement" class="primary-btn" type="button">Открыть управление классом</button></section>
+    </section>
+    <section id="profileView" class="tab-view extra-view" hidden>
+      <section class="panel"><div class="panel-head"><div><div class="eyebrow">ЛИЧНЫЕ НАСТРОЙКИ</div><h2>Мой профиль</h2></div></div><div id="profileSummary" class="profile-summary"></div><button id="openProfileFromTab" class="primary-btn" type="button">Настройки профиля</button></section>
+    </section>
     <footer><span id="accountLabel">Гостевой режим</span> · <button id="accountButton" class="footer-btn">Профиль и настройки</button></footer>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>\n  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
