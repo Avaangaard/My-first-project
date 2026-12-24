@@ -1,0 +1,10 @@
+.personal-nav-heading{font-size:15px;margin:8px 0 4px;color:var(--text)}
+.personal-nav-controls{display:flex;flex-direction:column;gap:7px;margin:12px 0}
+.personal-nav-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2,var(--panel))}
+.personal-nav-label{display:flex;align-items:center;gap:9px;min-width:0;color:var(--text);font-size:12px}
+.personal-nav-label input{accent-color:var(--accent);width:17px;height:17px;flex:none}
+.personal-nav-actions{display:flex;gap:5px;flex:none}
+.personal-nav-actions button{min-width:34px;padding:6px 9px}
+.personal-nav-actions button:disabled{opacity:.3}
+.personal-nav-reset{width:100%;margin-top:5px}
+.extra-tabs-nav .tab-btn[hidden]{display:none!important}
