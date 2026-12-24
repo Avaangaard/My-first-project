@@ -110,7 +110,7 @@ function renderWeekStats(){
 }
 function renderLessons(){
  const host=document.querySelector("#lessons");const rows=entries.filter(x=>x.lesson_date===iso(selected)).sort((a,b)=>a.lesson_number-b.lesson_number);host.innerHTML="";
- if(!rows.length){host.innerHTML='<div class="empty">На этот день уроки пока не добавлены.</div>';return;}
+ if(!rows.length){host.innerHTML='<div class="empty">На этот день уроки пока не добавлены.</div>';renderNextLesson();renderWeekStats();return;}
  rows.forEach((x,i)=>{
   if(i&&x.lesson_number>rows[i-1].lesson_number+1){}else if(i){const prev=rows[i-1];const gap=Math.max(0,Math.round((new Date(`2000-01-01T${x.start_time}`)-new Date(`2000-01-01T${prev.end_time}`))/60000));if(gap>0){const br=document.createElement("div");br.className="break";br.textContent=`Перемена · ${gap} мин`;host.append(br);}}
   const el=document.createElement("div");const lessonEnd=new Date(`${x.lesson_date}T${x.end_time}`);const completed=x.status!=="cancelled"&&lessonEnd.getTime()<=Date.now();el.className="lesson"+(x.status==="cancelled"?" cancelled":"")+(completed?" completed":"");
