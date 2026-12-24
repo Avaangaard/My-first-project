@@ -254,7 +254,7 @@ async function loadCreatorChatOptions(){
  const selected=groups.find(g=>String(g.id)===preferred);document.querySelector("#chatClassLabel").textContent=selected?.class_name||"Класс";
  return true;
 }
-document.querySelector("#creatorChatPicker")?.addEventListener("change",async e=>{const id=Number(e.target.value);if(!Number.isFinite(id)||!id)return;activeClassGroupId=id;const opt=e.target.selectedOptions[0];document.querySelector("#chatClassLabel").textContent=opt?.textContent?.replace(/^Чат /,"")||"Класс";await loadClassChat();});
+document.querySelector("#creatorChatPicker")?.addEventListener("change",async e=>{const id=Number(e.target.value);if(!Number.isFinite(id)||!id)return;activeClassGroupId=id;chatReplyTarget=null;const preview=document.querySelector("#chatReplyPreview");if(preview)preview.hidden=true;const opt=e.target.selectedOptions[0];document.querySelector("#chatClassLabel").textContent=opt?.textContent?.replace(/^Чат /,"")||"Класс";await loadClassChat();});
 let classChatLoadToken=0;
 async function loadClassChat(){
  const host=document.querySelector("#chatMessages");if(!host)return;
