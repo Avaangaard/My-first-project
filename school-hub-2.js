@@ -30,6 +30,7 @@
       else if(op.kind==="grade-delete") result=await db().from("personal_grade_entries").delete().eq("id",op.id).eq("user_id",user.id);
       else if(op.kind==="session-upsert") result=await db().from("personal_study_sessions").upsert(op.row,{onConflict:"id"});
       else if(op.kind==="note-upsert") result=await db().from("personal_notes").upsert(op.row,{onConflict:"id"});
+      else if(op.kind==="note-sync") { const ids=op.rows.map(x=>x.id); if(op.rows.length) result=await db().from("personal_notes").upsert(op.rows,{onConflict:"id"}); if(!result?.error){let del=db().from("personal_notes").delete().eq("user_id",user.id);if(ids.length)del=del.not("id","in","("+ids.join(",")+")");result=await del;} }
       if(result?.error) failed.push(op);
     }
     queue=failed; write("syncQueue",queue);
@@ -72,9 +73,11 @@
   }
   window.syncSchoolNotes = async rows => {
     if(!user || !Array.isArray(rows)) return;
-    const mapped=rows.map(n=>({...n,id:typeof n.id==="string"?n.id:uid(),created_at:n.created_at||n.created||new Date().toISOString()}));
+    const mapped=rows.map(n=>{n.id=typeof n.id==="string"?n.id:uid();return {...n,created_at:n.created_at||n.created||new Date().toISOString()};});
+    notes=mapped.map(n=>({id:n.id,title:n.title,body:n.body,created:n.created_at}));
+    renderAchievements();
     try{localStorage.setItem(localNotesKey(),JSON.stringify(mapped.map(n=>({id:n.id,title:n.title,body:n.body,created:n.created_at}))));}catch{}
-    if(!navigator.onLine){mapped.forEach(n=>queueOp({kind:"note-upsert",row:{id:n.id,user_id:user.id,title:n.title,body:n.body,created_at:n.created_at,updated_at:new Date().toISOString()}}));return;}
+    if(!navigator.onLine){queueOp({kind:"note-sync",rows:mapped.map(n=>({id:n.id,user_id:user.id,title:n.title,body:n.body,created_at:n.created_at,updated_at:new Date().toISOString()}))});return;}
     const payload=mapped.map(n=>({id:n.id,user_id:user.id,title:n.title,body:n.body,created_at:n.created_at,updated_at:new Date().toISOString()}));
     if(payload.length) await db().from("personal_notes").upsert(payload,{onConflict:"id"});
     const ids=payload.map(n=>n.id);
@@ -112,6 +115,8 @@
   function renderStudyStats() {
     const total=sessions.filter(s=>s.session_type==="focus").reduce((n,s)=>n+Number(s.duration_minutes||0),0);
     if($("sh20StudyCount"))$("sh20StudyCount").textContent=String(sessions.filter(s=>s.session_type==="focus").length);
+    if($("sh20WidgetLessons"))$("sh20WidgetLessons").textContent=$("dashboardStatLessons")?.textContent||"—";
+    if($("sh20WidgetHomework"))$("sh20WidgetHomework").textContent=$("dashboardStatHomework")?.textContent||"—";
     if($("sh20StudyMinutes"))$("sh20StudyMinutes").textContent=String(total);
   }
   function renderAchievements() {
@@ -143,7 +148,7 @@
     if(timer)return;
     const saved=read("timer",{remaining,mode:"focus"}); saved.running=true; write("timer",saved);
     timer=setInterval(()=>{remaining=Math.max(0,remaining-1);drawTimer();write("timer",{remaining,mode:saved.mode,running:true});if(remaining===0)completeSession();},1000);
-    status("sh20TimerStatus","Таймер запущен. Можно свернуть приложение — после возвращения состояние восстановится.");
+    status("sh20TimerStatus","Таймер запущен. Оставшееся время сохраняется при перезагрузке страницы.");
   }
   function initTimer() {
     const saved=read("timer",null);
