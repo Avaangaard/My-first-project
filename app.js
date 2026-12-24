@@ -112,7 +112,7 @@ function restoreOwnerInvite(){
 function tick(){const d=new Date();document.querySelector("#clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});document.querySelector("#today").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});renderNextLesson();}
 function activateTab(name){
  if(!["calendar","schedule","notes"].includes(name))setExtraTabsExpanded(false);
- const all=["calendar","schedule","notes","chat","members","notifications","holidays","history","management","profile","controlCenter"];
+ const all=["calendar","schedule","notes","chat","members","notifications","holidays","history","management","profile","optimization","controlCenter"];
  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
  all.forEach(t=>{const view=document.querySelector("#"+t+"View");if(view)view.hidden=t!==name;});
  if(name==="calendar"){renderCalendar();renderSelectedEvents();}
@@ -120,7 +120,7 @@ function activateTab(name){
  if(name==="chat")loadClassChat();
  if(name==="members")loadClassMembers();
  if(name==="notifications")loadClassNotifications();
- if(name==="calendar")renderHolidays();
+ if(name==="calendar"||name==="holidays")renderHolidays();
  if(name==="history")loadHistoryExtra();
  if(name==="profile")renderProfileSummary();
  if(name==="controlCenter"){loadControlCenter();}
@@ -136,8 +136,8 @@ setExtraTabsExpanded(localStorage.getItem(scopedKey("extraTabsExpanded"))==="1")
 function registerExtraTab(button){const nav=document.querySelector("#extraTabsNav");nav.append(button);extraTabsEmpty.hidden=nav.children.length>0;}
 let activeClassGroupId=null, classChatChannel=null;
 const extraTabDefs=[
- ["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"],
- ["history","↺","История"],["management","⚙","Управление"],["profile","◉","Мой профиль"]
+ ["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"],["holidays","☼","Праздники и каникулы"],
+ ["history","↺","История"],["management","⚙","Управление"],["profile","◉","Мой профиль"],["optimization","⌁","Оптимизация"]
 ];
 function setupExtraTabs(){
  const nav=document.querySelector("#extraTabsNav");nav.innerHTML="";
