@@ -350,19 +350,99 @@ db.channel("calendar-live").on("postgres_changes",{event:"*",schema:"public",tab
 
 async function getProfile(user){const {data,error}=await db.from("user_profiles").select("*").eq("user_id",user.id).maybeSingle();if(error)throw error;return data;}
 async function loadClassAccess(){
- const panel=document.querySelector("#classAccessPanel");if(!currentUser){panel.hidden=true;return;}
+ const panel=document.querySelector("#classAccessPanel");
+ if(!currentUser){panel.hidden=true;return;}
  panel.hidden=false;
+ const {data:isAdmin,error:adminError}=await db.rpc("is_app_admin");
+ if(adminError){document.querySelector("#classRoleLabel").textContent="Проверка прав не удалась";return;}
+ document.querySelector("#globalAdminArea").hidden=!isAdmin;
+ document.querySelector("#ownerClassArea").hidden=true;
+ document.querySelector("#joinClassArea").hidden=isAdmin;
+ document.querySelector("#classRoleLabel").textContent=isAdmin?"Главный администратор":"Участник";
+ document.querySelector("#classAccessPanel .panel-head h2").textContent=isAdmin?"Управление приложением":"Класс "+(userProfile?.class_name||"");
+ if(isAdmin){await loadAdminClasses();return;}
  const {data:membership,error}=await db.from("class_members").select("group_id,member_role").eq("user_id",currentUser.id).maybeSingle();
  if(error){document.querySelector("#classRoleLabel").textContent="Проверка доступа не удалась";return;}
- const owner=membership?.member_role==="owner";
- const member=!!membership;
- document.querySelector("#ownerClassArea").hidden=!owner;
- document.querySelector("#joinClassArea").hidden=owner||member;
- document.querySelector("#classRoleLabel").textContent=owner?"Создатель класса":member?"Участник":"Не в группе";
- document.querySelector("#classAccessPanel .panel-head h2").textContent="Класс "+(userProfile?.class_name||"");
- if(owner){restoreOwnerInvite();await loadOwnerRequests();}
- if(member&&!owner) document.querySelector("#classRoleLabel").textContent="Участник "+(userProfile?.class_name||"");
+ if(membership)document.querySelector("#classRoleLabel").textContent="Участник "+(userProfile?.class_name||"");
+} 
+async function loadAdminClasses(){
+ const host=document.querySelector("#adminClassList");
+ host.textContent="Загружаю классы…";
+ const {data,error}=await db.rpc("admin_list_classes");
+ if(error){host.textContent="Не удалось загрузить классы: "+error.message;return;}
+ host.innerHTML="";
+ if(!data?.length){host.innerHTML='<div class="empty">Классов пока нет.</div>';return;}
+ data.forEach(group=>{
+  const card=document.createElement("article");card.className="request-card";
+  const title=document.createElement("strong");title.textContent=group.class_name;
+  const meta=document.createElement("small");meta.textContent="Участников: "+group.members.length+" · Заявок: "+group.requests.length;
+  const inviteRow=document.createElement("div");inviteRow.className="request-actions";
+  const inviteBtn=document.createElement("button");inviteBtn.className="ghost";inviteBtn.type="button";inviteBtn.textContent="Создать / обновить приглашение";
+  const inviteInfo=document.createElement("small");inviteInfo.textContent="Ссылка доступна только главному администратору на этом устройстве.";
+  const inviteLink=document.createElement("input");inviteLink.readOnly=true;inviteLink.hidden=true;
+  const copyBtn=document.createElement("button");copyBtn.className="ghost";copyBtn.type="button";copyBtn.textContent="Копировать";copyBtn.hidden=true;
+  const saved=readStore("calendarAdminInvite_"+group.id,null);
+  if(saved?.link){inviteLink.value=saved.link;inviteLink.hidden=false;copyBtn.hidden=false;inviteInfo.textContent="Приглашение сохранено на этом устройстве.";}
+  inviteBtn.onclick=async()=>{
+   if(!window.confirm("Создать новый код для класса "+group.class_name+"? Старое приглашение перестанет работать."))return;
+   inviteBtn.disabled=true;
+   const {data:code,error}=await db.rpc("rotate_my_class_join_code",{p_group_id:group.id});
+   inviteBtn.disabled=false;
+   if(error){inviteInfo.textContent="Ошибка: "+error.message;return;}
+   const url=new URL(window.location.href);url.searchParams.set("join",code);
+   inviteLink.value=url.toString();inviteLink.hidden=false;copyBtn.hidden=false;
+   saveStore("calendarAdminInvite_"+group.id,{code,link:url.toString()});
+   inviteInfo.textContent="Новый код создан и сохранён только на этом устройстве.";
+  };
+  copyBtn.onclick=async()=>{try{await navigator.clipboard.writeText(inviteLink.value);inviteInfo.textContent="Ссылка скопирована.";}catch{inviteLink.focus();inviteLink.select();inviteInfo.textContent="Скопируй выделенную ссылку вручную.";}};
+  inviteRow.append(inviteBtn,copyBtn);card.append(title,meta,inviteRow,inviteLink,inviteInfo);
+  if(group.requests.length){
+   const reqHead=document.createElement("small");reqHead.textContent="Заявки:";
+   card.append(reqHead);
+   group.requests.forEach(req=>{
+    const line=document.createElement("div");line.className="request-actions";
+    const label=document.createElement("span");label.textContent=req.display_name||"Участник";
+    const yes=document.createElement("button");yes.className="primary-btn";yes.type="button";yes.textContent="Одобрить";
+    yes.onclick=async()=>{const {error}=await db.rpc("review_class_join_request",{p_request_id:req.id,p_approve:true});if(error)alert(error.message);else await loadAdminClasses();};
+    const no=document.createElement("button");no.className="ghost";no.type="button";no.textContent="Отклонить";
+    no.onclick=async()=>{const {error}=await db.rpc("review_class_join_request",{p_request_id:req.id,p_approve:false});if(error)alert(error.message);else await loadAdminClasses();};
+    line.append(label,yes,no);card.append(line);
+   });
+  }
+  const membersHead=document.createElement("small");membersHead.textContent="Участники:";
+  card.append(membersHead);
+  if(!group.members.length){const none=document.createElement("small");none.textContent="Пока нет участников.";card.append(none);}
+  group.members.forEach(member=>{
+   const line=document.createElement("div");line.className="request-actions";
+   const label=document.createElement("span");label.textContent=member.display_name;
+   const remove=document.createElement("button");remove.className="ghost";remove.type="button";remove.textContent="Исключить";
+   remove.onclick=async()=>{
+    if(!window.confirm("Исключить "+member.display_name+" из класса "+group.class_name+"?"))return;
+    const {error}=await db.rpc("admin_remove_class_member",{p_group_id:group.id,p_user_id:member.user_id});
+    if(error)alert(error.message);else await loadAdminClasses();
+   };
+   line.append(label,remove);card.append(line);
+  });
+  const del=document.createElement("button");del.className="ghost";del.type="button";del.textContent="Удалить класс";
+  del.onclick=async()=>{
+   if(!window.confirm("Удалить класс "+group.class_name+"? Все его участники, заявки и приглашение будут удалены. Это действие нельзя отменить."))return;
+   const {error}=await db.rpc("admin_delete_class",{p_group_id:group.id});
+   if(error)alert(error.message);else await loadAdminClasses();
+  };
+  card.append(del);host.append(card);
+ });
 }
+document.querySelector("#adminCreateClassForm").onsubmit=async e=>{
+ e.preventDefault();
+ const name=document.querySelector("#adminNewClassName").value.trim();
+ const status=document.querySelector("#adminClassMessage");status.textContent="Создаю класс…";
+ const {data,error}=await db.rpc("admin_create_class",{p_class_name:name});
+ if(error){status.textContent="Не удалось создать класс: "+error.message;return;}
+ document.querySelector("#adminNewClassName").value="";
+ status.textContent="Класс создан. Теперь можно создать для него приглашение.";
+ await loadAdminClasses();
+};
+
 function subscribeOwnerRequests(groupId){
  if(classRequestsChannel){db.removeChannel(classRequestsChannel);classRequestsChannel=null;}
  classRequestsChannel=db.channel("owner-requests-"+groupId)
@@ -452,9 +532,7 @@ document.querySelector("#setupForm").onsubmit=async e=>{
   if(joined.error){document.querySelector("#setupMessage").textContent="Профиль сохранён, но заявку отправить не удалось: "+joined.error.message;await enterApp(currentUser,data);return;}
   document.querySelector("#setupMessage").textContent="Профиль создан. Заявка владельцу отправлена.";
  }else if(data.class_name!=="10А"){
-  const created=await db.rpc("create_my_class_group");
-  if(created.error){document.querySelector("#setupMessage").textContent="Профиль сохранён, но создать класс не удалось: "+created.error.message;await enterApp(currentUser,data);return;}
-  document.querySelector("#setupMessage").textContent="Класс создан. Теперь ты его владелец и можешь создать приглашение.";
+  document.querySelector("#setupMessage").textContent="Профиль сохранён. Чтобы вступить в класс "+data.class_name+", попроси у главного администратора приглашение.";
  }
  await enterApp(currentUser,data);
 };
