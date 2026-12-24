@@ -21,11 +21,15 @@
 </div></div></section>
     <section class="clock-card"><div><div id="today" class="muted">Загрузка даты…</div><div id="clock" class="clock">--:--</div></div><div class="cloud-state" id="cloudState">Подключение…</div></section>
     <section class="next-card" id="nextLessonCard"><div class="next-top"><span class="eyebrow">БЛИЖАЙШИЙ УРОК</span><button id="todayMode" class="ghost">Сегодня</button></div><div id="nextLessonName" class="next-name">Загружаю расписание…</div><div id="nextLessonMeta" class="next-meta">Проверяю ближайший урок</div><div id="nextLessonCountdown" class="next-countdown">--:--:--</div></section>
-    <nav class="main-tabs" aria-label="Разделы приложения">
+    <nav class="main-tabs" aria-label="Основные разделы">
       <button class="tab-btn active" data-tab="calendar"><span>▦</span>Календарь</button>
       <button class="tab-btn" data-tab="schedule"><span>▤</span>Расписание</button>
       <button class="tab-btn" data-tab="notes"><span>✎</span>Заметки</button>
     </nav>
+    <section class="extra-tabs-section">
+      <button id="extraTabsToggle" class="extra-tabs-toggle" type="button" aria-expanded="false" aria-controls="extraTabsPanel"><span>＋ Ещё</span><span id="extraTabsChevron" aria-hidden="true">⌄</span></button>
+      <div id="extraTabsPanel" class="extra-tabs-panel" hidden><nav id="extraTabsNav" class="extra-tabs-nav" aria-label="Дополнительные разделы"></nav><p id="extraTabsEmpty" class="extra-tabs-empty">Здесь будут дополнительные разделы приложения.</p></div>
+    </section>
     <section id="calendarView" class="tab-view">
       <section class="panel calendar-panel">
         <div class="month-head"><button id="monthPrev" class="week-btn" aria-label="Предыдущий месяц">‹</button><h2 id="monthLabel">Месяц</h2><button id="monthNext" class="week-btn" aria-label="Следующий месяц">›</button></div>
