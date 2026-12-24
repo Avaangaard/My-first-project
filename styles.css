@@ -47,3 +47,5 @@ header,.panel-head,.clock-card,.lesson,.days{display:flex;align-items:center;jus
 .owner-invite-row{margin:-7px 0 17px}.owner-invite-row label{display:block;color:#aab1bf;font-size:11px;margin-bottom:7px}.owner-invite-row>div{display:flex;gap:7px}.owner-invite-row input{min-width:0;flex:1;width:100%;border:1px solid var(--line);border-radius:10px;background:#11151c;color:#c9c3e8;padding:10px;font-size:11px}.owner-invite-row button{white-space:nowrap}
 
 .notification-settings{display:flex;flex-direction:column;gap:7px;margin:12px 0}.class-notification-toast{margin:10px 0;padding:12px 14px;border:1px solid var(--accent,#8b9cff);border-radius:14px;background:var(--panel,#fff);font-weight:600}
+
+.lesson-actions{display:flex;align-items:center;gap:5px;flex-shrink:0}.lesson-edit{border:1px solid #49425f;background:#302b48;color:#d4ccff;border-radius:8px;padding:5px 7px;font-size:10px;font-weight:650}.lesson-edit:active{background:#554a77}
