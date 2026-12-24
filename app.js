@@ -167,14 +167,17 @@ async function loadClassChat(){
  host.innerHTML='<div class="empty">Загружаю сообщения…</div>';
  const {data,error}=await db.from("class_messages").select("id,sender_id,body,created_at").eq("group_id",activeClassGroupId).order("created_at",{ascending:true}).limit(100);
  if(error){host.textContent="Не удалось загрузить чат: "+error.message;return;}
- renderClassMessages(data||[]);
+ const ids=[...new Set((data||[]).map(x=>x.sender_id))];let profiles=[];
+ if(ids.length){const p=await db.from("user_profiles").select("user_id,display_name").in("user_id",ids);if(!p.error)profiles=p.data||[];}
+ const names=new Map(profiles.map(x=>[x.user_id,x.display_name||"Участник"]));
+ renderClassMessages(data||[],names);
  if(classChatChannel)db.removeChannel(classChatChannel);
  classChatChannel=db.channel("class-chat-"+activeClassGroupId).on("postgres_changes",{event:"*",schema:"public",table:"class_messages",filter:"group_id=eq."+activeClassGroupId},()=>loadClassChat()).subscribe();
 }
-function renderClassMessages(rows){
+function renderClassMessages(rows,names=new Map()){
  const host=document.querySelector("#chatMessages");if(!host)return;host.innerHTML="";
  if(!rows.length){host.innerHTML='<div class="empty">Сообщений пока нет. Начни разговор!</div>';return;}
- rows.forEach(m=>{const card=document.createElement("article");card.className="chat-message"+(m.sender_id===currentUser?.id?" own":"");const body=document.createElement("p");body.textContent=m.body;const meta=document.createElement("small");meta.textContent=(m.sender_id===currentUser?.id?"Ты":"Участник")+" · "+new Date(m.created_at).toLocaleString("ru-RU",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});card.append(body,meta);host.append(card);});host.scrollTop=host.scrollHeight;
+ rows.forEach(m=>{const card=document.createElement("article");card.className="chat-message"+(m.sender_id===currentUser?.id?" own":"");const body=document.createElement("p");body.textContent=m.body;const meta=document.createElement("small");meta.textContent=(m.sender_id===currentUser?.id?"Ты":(names.get(m.sender_id)||"Участник"))+" · "+new Date(m.created_at).toLocaleString("ru-RU",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});card.append(body,meta);host.append(card);});host.scrollTop=host.scrollHeight;
 }
 document.querySelector("#chatForm")?.addEventListener("submit",async e=>{e.preventDefault();const field=document.querySelector("#chatMessageInput"),body=field.value.trim();if(!body||!currentUser||!activeClassGroupId)return;const button=e.submitter;button.disabled=true;const {error}=await db.from("class_messages").insert({group_id:activeClassGroupId,sender_id:currentUser.id,body});button.disabled=false;if(error){setExtraStatus("chatStatus","Не удалось отправить сообщение: "+error.message);return;}field.value="";setExtraStatus("chatStatus","Сообщение отправлено.");await loadClassChat();});
 async function loadClassNotifications(){
@@ -451,7 +454,7 @@ async function loadClassAccess(){
  if(isAdmin){const {data:adminMembership}=await db.from("class_members").select("group_id,member_role").eq("user_id",currentUser.id).maybeSingle();activeClassGroupId=adminMembership?.group_id||null;await loadAdminClasses();return;}
  const {data:membership,error}=await db.from("class_members").select("group_id,member_role").eq("user_id",currentUser.id).maybeSingle();
  if(error){document.querySelector("#classRoleLabel").textContent="Проверка доступа не удалась";return;}
- if(membership){activeClassGroupId=membership.group_id;document.querySelector("#classRoleLabel").textContent="Участник "+(userProfile?.class_name||"");document.querySelector("#chatClassLabel").textContent=userProfile?.class_name||"Класс";}else{activeClassGroupId=null;}
+ if(membership){activeClassGroupId=membership.group_id;const owner=membership.member_role==="owner";document.querySelector("#ownerClassArea").hidden=!owner;document.querySelector("#joinClassArea").hidden=true;document.querySelector("#classRoleLabel").textContent=(owner?"Владелец · ":"Участник ")+(userProfile?.class_name||"");document.querySelector("#chatClassLabel").textContent=userProfile?.class_name||"Класс";}else{activeClassGroupId=null;document.querySelector("#ownerClassArea").hidden=true;document.querySelector("#joinClassArea").hidden=false;}
 } 
 async function loadAdminClasses(){
  const host=document.querySelector("#adminClassList");
