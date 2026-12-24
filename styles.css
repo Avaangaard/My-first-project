@@ -312,3 +312,5 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{sc
 .settings-checks .check-line{padding:10px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
 .profile-sheet .primary-btn{width:100%;min-height:46px}
 @media(max-width:600px){.app-header{align-items:flex-start}.header-actions{justify-content:flex-start}.brand-block h1{font-size:25px}.main-tabs{margin-top:13px}.settings-grid{grid-template-columns:1fr 1fr}.settings-grid select{font-size:12px}.profile-sheet{max-height:92vh}}
+
+.clock-card[hidden],#nextLessonCard[hidden]{display:none!important}
