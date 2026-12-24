@@ -254,3 +254,15 @@ body[data-theme="light"] .settings-section{border-color:#e1e5ed}
  .profile-sheet{padding:16px;max-height:90vh}
 }
 @media(min-width:601px){.app-header{align-items:center}.header-actions{max-width:300px}}
+
+
+/* Compact, collapsible tools inside primary sections */
+.feature-group{margin:12px 0;border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden}
+.feature-group>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:13px 15px;list-style:none;cursor:pointer;color:var(--text);font-size:13px;font-weight:700;-webkit-tap-highlight-color:transparent}
+.feature-group>summary::-webkit-details-marker{display:none}
+.feature-chevron{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--line);border-radius:9px;color:var(--accent);font-size:19px;transition:transform .18s ease}
+.feature-group[open]>summary .feature-chevron{transform:rotate(180deg)}
+.feature-group>section,.feature-group>.panel{margin:0;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;box-shadow:none}
+.feature-group>.panel{padding:14px}.feature-group .feature-panel{margin:0}
+body[data-theme="light"] .feature-group{background:#fff;border-color:#dce1eb}
+body[data-theme="light"] .feature-group>section,body[data-theme="light"] .feature-group>.panel{border-color:#e1e5ed}
