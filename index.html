@@ -4,14 +4,14 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#111318"><meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="./calendar-icon.svg"><link rel="icon" type="image/svg+xml" href="./calendar-icon.svg"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="interface-settings.css"><link rel="stylesheet" href="optimization.css">
-  <title>Календарь · 10А</title>
+  <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="./calendar-icon.svg"><link rel="icon" type="image/svg+xml" href="./calendar-icon.svg"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="interface-settings.css"><link rel="stylesheet" href="optimization.css"><link rel="stylesheet" href="premium.css">
+  <title>School Hub · 10А</title>
 </head>
 <body>
   <section id="authGate" class="auth-gate"><div class="auth-card"><div class="eyebrow">SCHOOL SCHEDULE</div><h1>Твой школьный календарь</h1><p class="auth-copy">Войди или создай аккаунт, чтобы открыть личное расписание, календарь и разделы своего класса.</p><form id="authForm" class="inline-form"><label>Электронная почта<input id="authEmail" type="email" required autocomplete="email" placeholder="name@example.com"></label><label>Пароль<input id="authPassword" type="password" minlength="8" required autocomplete="current-password" placeholder="Не менее 8 символов"></label><div class="auth-actions"><button class="primary-btn" id="signInBtn" type="button">Войти</button><button class="ghost" id="signUpBtn" type="button">Создать аккаунт</button></div><div id="authMessage" class="auth-message"></div></form></div></section>
 <section id="setupGate" class="auth-gate" hidden><div class="auth-card"><div class="eyebrow">ПЕРВОНАЧАЛЬНАЯ НАСТРОЙКА</div><h1>Настроим календарь</h1><form id="setupForm" class="inline-form"><label>Как к тебе обращаться<input id="profileName" maxlength="60" placeholder="Имя или ник"></label><label>Класс / группа<input id="profileClass" maxlength="30" required placeholder="Например, 9Б"></label><label>Источник расписания<select id="scheduleMode"><option value="personal">Создать своё расписание</option></select></label><label>Код существующего класса (необязательно)<input id="setupJoinCode" maxlength="20" placeholder="Если хочешь присоединиться"></label><p class="auth-copy">Если укажешь 10А, приложение создаст личную копию расписания. Для вступления в другой класс нужен код приглашения от главного администратора.</p><button class="primary-btn" type="submit">Сохранить настройки</button><div id="setupMessage" class="auth-message"></div></form></div></section>
 <main class="shell" id="appShell" hidden>
-    <header class="app-header"><div class="brand-block"><div class="eyebrow">SCHOOL SCHEDULE</div><h1>Календарь <span>10А</span></h1><p class="brand-caption">Твоё расписание и личные планы</p></div><div class="header-actions" aria-label="Быстрые действия"><button id="installAppOpen" class="ghost header-action" type="button"><span aria-hidden="true">＋</span><span>На экран</span></button><button id="profileOpen" class="ghost profile-open header-action" type="button"><span aria-hidden="true">⚙</span><span>Профиль</span></button><button id="themeToggle" class="ghost theme-toggle header-action" type="button">☀ Светлая тема</button><div class="live header-action"><i></i><span>Облако</span></div></div></header>
+    <header class="app-header"><div class="brand-block"><div class="eyebrow">SCHOOL SCHEDULE</div><h1>School Hub <span>10А</span></h1><p class="brand-caption">Твоя школьная жизнь — в одном месте</p></div><div class="header-actions" aria-label="Быстрые действия"><button id="installAppOpen" class="ghost header-action" type="button"><span aria-hidden="true">＋</span><span>На экран</span></button><button id="profileOpen" class="ghost profile-open header-action" type="button"><span aria-hidden="true">⚙</span><span>Профиль</span></button><button id="themeToggle" class="ghost theme-toggle header-action" type="button">☀ Светлая тема</button><div class="live header-action"><i></i><span>Облако</span></div></div></header>
     <section id="profileSettings" class="profile-overlay" hidden><div class="profile-sheet"><div class="panel-head"><div><div class="eyebrow">АККАУНТ</div><h2>Мой профиль</h2></div><button id="profileClose" class="ghost" type="button">Закрыть</button></div><form id="profileSettingsForm" class="inline-form"><label>Имя или ник<input id="settingsDisplayName" maxlength="60" required></label><label>Электронная почта<input id="settingsEmail" readonly></label><label>Класс<input id="settingsClass" readonly></label><div id="profileSettingsMessage" class="auth-message"></div><button id="saveProfileSettings" class="primary-btn" type="submit">Сохранить профиль</button></form><div class="app-share-row"><label for="appShareLink">Отдельная ссылка на приложение</label><div><input id="appShareLink" readonly><button id="copyAppLink" class="ghost" type="button">Копировать</button></div></div><div class="profile-tools"><button id="settingsSignOut" class="ghost" type="button">Выйти из аккаунта</button></div></div></section></section><section id="classAccessPanel" class="panel class-access-panel" hidden><div class="panel-head"><div><div class="eyebrow">ОБЩИЙ ДОСТУП</div><h2>Класс 10А</h2></div><span id="classRoleLabel" class="class-role"></span></div><div id="joinClassArea"><p class="auth-copy">Если у тебя есть код приглашения, введи его. Владелец получит заявку и сможет одобрить или отклонить её.</p><form id="joinClassForm" class="inline-form"><label>Код приглашения<input id="joinClassCode" maxlength="20" autocomplete="off" placeholder="Например, A1B2-C3D4" required></label><button class="primary-btn" type="submit">Отправить заявку</button><div id="joinClassMessage" class="auth-message"></div></form><form id="requestClassCreationForm" class="inline-form"><div class="eyebrow">СОЗДАТЬ НОВЫЙ КЛАСС</div><p class="auth-copy">Создание класса доступно только после одобрения главного администратора.</p><label>Название класса<input id="requestClassCreationName" maxlength="40" placeholder="Например, 9Б" required></label><button class="ghost" type="submit">Отправить заявку на создание</button><div id="requestClassCreationMessage" class="auth-message"></div></form></div><div id="ownerClassArea" hidden><p class="auth-copy">Ты владелец расписания. Создай код и отправь его одноклассникам. Каждый запрос появится ниже — доступ включится только после твоего одобрения.</p><div class="owner-code-row"><code id="ownerJoinCode">Код ещё не создан</code><button id="generateJoinCode" class="primary-btn" type="button">Создать код</button></div><div id="ownerInviteRow" class="owner-invite-row" hidden><label for="ownerInviteLink">Пригласительная ссылка</label><div><input id="ownerInviteLink" readonly><button id="copyOwnerInvite" class="ghost" type="button">Копировать</button></div></div><div class="notification-settings"><button id="enableClassNotifications" class="ghost" type="button">Включить уведомления</button><span id="classNotificationStatus" class="auth-message">Оповещения о новых заявках, пока приложение открыто.</span></div><div id="classNotificationToast" class="class-notification-toast" role="status" hidden></div><div class="eyebrow requests-heading">ЗАЯВКИ НА ВСТУПЛЕНИЕ</div><div id="classJoinRequests" class="request-list">Загрузка…</div><div id="ownerClassMessage" class="auth-message"></div></div><div id="globalAdminArea" hidden>
  <p class="auth-copy">Главный администратор приложения. Здесь можно создавать классы, управлять приглашениями, заявками и участниками.</p>
  <form id="adminCreateClassForm" class="inline-form"><label>Название нового класса<input id="adminNewClassName" maxlength="40" placeholder="Например, 9Б" required></label><button class="primary-btn" type="submit">Создать класс</button></form>
@@ -36,15 +36,39 @@
     <section class="clock-card"><div><div id="today" class="muted">Загрузка даты…</div><div id="clock" class="clock">--:--</div></div><div class="cloud-state" id="cloudState">Подключение…</div></section>
     <section class="next-card" id="nextLessonCard"><div class="next-top"><span class="eyebrow">БЛИЖАЙШИЙ УРОК</span><button id="todayMode" class="ghost">Сегодня</button></div><div id="nextLessonName" class="next-name">Загружаю расписание…</div><div id="nextLessonMeta" class="next-meta">Проверяю ближайший урок</div><div id="nextLessonCountdown" class="next-countdown">--:--:--</div></section>
     <nav class="main-tabs" aria-label="Основные разделы">
-      <button class="tab-btn active" data-tab="calendar"><span>▦</span>Календарь</button>
+      <button class="tab-btn active" data-tab="home"><span>⌂</span>Главная</button>
       <button class="tab-btn" data-tab="schedule"><span>▤</span>Расписание</button>
+      <button class="tab-btn" data-tab="calendar"><span>▦</span>Календарь</button>
       <button class="tab-btn" data-tab="notes"><span>✎</span>Заметки</button>
     </nav>
     <section class="extra-tabs-section">
       <button id="extraTabsToggle" class="extra-tabs-toggle" type="button" aria-expanded="false" aria-controls="extraTabsPanel"><span class="hamburger-mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="extra-tabs-label">Разделы</span><span id="extraTabsChevron" aria-hidden="true">⌄</span></button>
       <div id="extraTabsPanel" class="extra-tabs-panel" hidden><nav id="extraTabsNav" class="extra-tabs-nav" aria-label="Дополнительные разделы"></nav><p id="extraTabsEmpty" class="extra-tabs-empty">Здесь будут дополнительные разделы приложения.</p></div>
     </section>
-    <section id="calendarView" class="tab-view">
+    <section id="dashboardView" class="tab-view">
+      <section class="dashboard-hero">
+        <div class="eyebrow">SCHOOL HUB · ТВОЙ ДЕНЬ</div>
+        <h2 id="dashboardGreeting">Привет!</h2>
+        <p id="dashboardDate">Загружаю дату…</p>
+      </section>
+      <div class="dashboard-stats">
+        <div class="dashboard-stat"><strong id="dashboardStatLessons">—</strong><span>Уроков сегодня</span></div>
+        <div class="dashboard-stat"><strong id="dashboardStatHomework">—</strong><span>Невыполненных заданий</span></div>
+        <div class="dashboard-stat"><strong id="dashboardStatUnread">—</strong><span>Непрочитанных уведомлений</span></div>
+      </div>
+      <div class="quick-links">
+        <button class="quick-link" type="button" data-tab="schedule">▤ Расписание</button>
+        <button class="quick-link" type="button" data-tab="calendar">▦ Календарь</button>
+        <button class="quick-link" type="button" data-tab="homework">✎ Домашние задания</button>
+        <button class="quick-link" type="button" data-tab="chat">▤ Чат класса</button>
+      </div>
+      <div class="dashboard-grid">
+        <section class="panel"><div class="panel-head"><div><div class="eyebrow">СЕГОДНЯ</div><h2>Мои уроки</h2></div></div><div id="dashboardTodayLessons" class="dashboard-list"><div class="empty">Загрузка…</div></div></section>
+        <section class="panel"><div class="panel-head"><div><div class="eyebrow">В БЛИЖАЙШЕЕ ВРЕМЯ</div><h2>Домашние задания</h2></div><button class="ghost" type="button" data-tab="homework">Все</button></div><div id="dashboardHomework" class="dashboard-list"><div class="empty">Загрузка…</div></div></section>
+      </div>
+      <button id="dashboardOwnerLink" class="ghost" type="button" hidden>Открыть центр управления платформой</button>
+    </section>
+    <section id="calendarView" class="tab-view" hidden>
       <section class="panel calendar-panel">
         <div class="month-head"><button id="monthPrev" class="week-btn" aria-label="Предыдущий месяц">‹</button><h2 id="monthLabel">Месяц</h2><button id="monthNext" class="week-btn" aria-label="Следующий месяц">›</button></div>
         <div class="calendar-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
@@ -115,10 +139,29 @@
       <section class="panel"><div class="panel-head"><h2>Мои заметки</h2></div><div id="notesList" class="notes-list"></div></section>
     </section>
 
+    <section id="homeworkView" class="tab-view extra-view" hidden>
+      <section class="panel">
+        <div class="panel-head"><div><div class="eyebrow">ОБЩИЕ ЗАДАНИЯ КЛАССА</div><h2>Домашние задания</h2></div><button id="homeworkRefresh" class="ghost" type="button">↻ Обновить</button></div>
+        <p class="auth-copy">Задания видны участникам класса. Отметка о выполнении сохраняется отдельно для каждого ученика.</p>
+        <form id="homeworkForm" class="inline-form">
+          <div class="homework-form-grid">
+            <label>Предмет<input id="homeworkSubject" maxlength="80" placeholder="Например, математика" required></label>
+            <label>Срок сдачи<input id="homeworkDueDate" type="date"></label>
+          </div>
+          <label>Название задания<input id="homeworkTitle" maxlength="160" placeholder="Что нужно сделать?" required></label>
+          <label>Подробности<textarea id="homeworkDescription" rows="3" maxlength="3000" placeholder="Условия, страницы, номера упражнений…"></textarea></label>
+          <label>Время сдачи<input id="homeworkDueTime" type="time"></label>
+          <button class="primary-btn" type="submit">＋ Добавить задание</button>
+        </form>
+        <div id="homeworkStatus" class="auth-message" role="status" aria-live="polite"></div>
+      </section>
+      <section class="panel"><div class="panel-head"><h2>Список заданий</h2></div><div id="homeworkList"><div class="empty">Загрузка…</div></div></section>
+    </section>
     <section id="chatView" class="tab-view extra-view" hidden>
       <section class="panel">
         <div class="panel-head"><div><div class="eyebrow">ОБЩЕНИЕ 10А</div><h2>Чат класса</h2></div><span class="class-role" id="chatClassLabel">Класс</span></div><label id="creatorChatPickerWrap" class="creator-chat-picker" hidden>Выбор чата<select id="creatorChatPicker"><option value="">Загрузка классов…</option></select></label>
         <div id="chatMessages" class="chat-messages"><div class="empty">Загрузка сообщений…</div></div>
+        <div id="chatReplyPreview" class="chat-reply-preview" hidden><span id="chatReplyText"></span><button id="chatReplyCancel" class="ghost" type="button">Отмена</button></div>
         <form id="chatForm" class="chat-form"><textarea id="chatMessageInput" rows="2" maxlength="2000" placeholder="Напиши сообщение классу…" required></textarea><button class="primary-btn" type="submit">Отправить</button></form>
         <div id="chatStatus" class="auth-message">Сообщения видны участникам класса. Создатель платформы может переключаться между чатами.</div>
       </section>
@@ -143,7 +186,7 @@
       <section class="panel"><div class="panel-head"><div><div class="eyebrow">ЛИЧНЫЕ НАСТРОЙКИ</div><h2>Мой профиль</h2></div></div><div id="profileSummary" class="profile-summary"></div><button id="openProfileFromTab" class="primary-btn" type="button">Настройки профиля</button></section>
     </section>
 
-    <section id="interfaceSettingsView" class="tab-view extra-view" hidden><section class="panel"><div class="panel-head"><div><div class="eyebrow">ПЕРСОНАЛИЗАЦИЯ</div><h2>Настройки интерфейса</h2></div></div><p class="auth-copy">Настрой внешний вид приложения и удобство навигации. Эти параметры влияют только на твой аккаунт.</p><form id="interfaceSettingsForm" class="inline-form"><div class="settings-section"><div class="eyebrow">ОФОРМЛЕНИЕ</div><div class="settings-grid"><label>Тема<select id="settingsTheme"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label><label>Акцентный цвет<select id="settingsAccent"><option value="violet">Лавандовый</option><option value="blue">Синий</option><option value="teal">Бирюзовый</option><option value="rose">Розовый</option><option value="amber">Янтарный</option><option value="green">Зелёный</option><option value="mono">Графитовый</option></select></label><label>Размер текста<select id="settingsTextSize"><option value="small">Маленький</option><option value="normal">Обычный</option><option value="large">Крупный</option></select></label><label>Скругление карточек<select id="settingsCorners"><option value="round">Мягкое</option><option value="soft">Умеренное</option><option value="square">Строгое</option></select></label><label>Фон приложения<select id="settingsBackground"><option value="glow">Мягкое свечение</option><option value="plain">Однотонный</option></select></label><label>Стиль вкладок<select id="settingsNavStyle"><option value="pill">Карточки</option><option value="line">Подчёркивание</option></select></label><label>Открывать при запуске<select id="settingsStartTab"><option value="schedule">Расписание</option><option value="calendar">Календарь</option><option value="notes">Заметки</option></select></label></div></div><div class="settings-section"><div class="eyebrow">РАСПОЛОЖЕНИЕ И УДОБСТВО</div><div class="settings-checks"><label class="check-line"><input id="settingsCompact" type="checkbox"> Компактные карточки</label><label class="check-line"><input id="settingsShowClock" type="checkbox"> Показывать часы</label><label class="check-line"><input id="settingsShowNextLesson" type="checkbox"> Показывать ближайший урок</label><label class="check-line"><input id="settingsReduceMotion" type="checkbox"> Уменьшить анимацию</label></div></div><div id="interfaceSettingsMessage" class="auth-message" role="status"></div><button id="saveInterfaceSettings" class="primary-btn" type="submit">Сохранить оформление</button></form></section></section>
+    <section id="interfaceSettingsView" class="tab-view extra-view" hidden><section class="panel"><div class="panel-head"><div><div class="eyebrow">ПЕРСОНАЛИЗАЦИЯ</div><h2>Настройки интерфейса</h2></div></div><p class="auth-copy">Настрой внешний вид приложения и удобство навигации. Эти параметры влияют только на твой аккаунт.</p><form id="interfaceSettingsForm" class="inline-form"><div class="settings-section"><div class="eyebrow">ОФОРМЛЕНИЕ</div><div class="settings-grid"><label>Тема<select id="settingsTheme"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></label><label>Акцентный цвет<select id="settingsAccent"><option value="violet">Лавандовый</option><option value="blue">Синий</option><option value="teal">Бирюзовый</option><option value="rose">Розовый</option><option value="amber">Янтарный</option><option value="green">Зелёный</option><option value="mono">Графитовый</option></select></label><label>Размер текста<select id="settingsTextSize"><option value="small">Маленький</option><option value="normal">Обычный</option><option value="large">Крупный</option></select></label><label>Скругление карточек<select id="settingsCorners"><option value="round">Мягкое</option><option value="soft">Умеренное</option><option value="square">Строгое</option></select></label><label>Фон приложения<select id="settingsBackground"><option value="glow">Мягкое свечение</option><option value="plain">Однотонный</option></select></label><label>Стиль вкладок<select id="settingsNavStyle"><option value="pill">Карточки</option><option value="line">Подчёркивание</option></select></label><label>Открывать при запуске<select id="settingsStartTab"><option value="home">Главная</option><option value="schedule">Расписание</option><option value="calendar">Календарь</option><option value="notes">Заметки</option></select></label></div></div><div class="settings-section"><div class="eyebrow">РАСПОЛОЖЕНИЕ И УДОБСТВО</div><div class="settings-checks"><label class="check-line"><input id="settingsCompact" type="checkbox"> Компактные карточки</label><label class="check-line"><input id="settingsShowClock" type="checkbox"> Показывать часы</label><label class="check-line"><input id="settingsShowNextLesson" type="checkbox"> Показывать ближайший урок</label><label class="check-line"><input id="settingsReduceMotion" type="checkbox"> Уменьшить анимацию</label></div></div><div id="interfaceSettingsMessage" class="auth-message" role="status"></div><button id="saveInterfaceSettings" class="primary-btn" type="submit">Сохранить оформление</button></form></section></section>
     <section id="optimizationView" class="tab-view" hidden>
       <section class="panel">
         <div class="panel-head"><div><div class="eyebrow">СОСТОЯНИЕ ПРИЛОЖЕНИЯ</div><h2>Оптимизация</h2></div><span id="optimizationOverall" class="status-chip">Ожидание проверки</span></div>
@@ -186,6 +229,7 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="homework.js"></script>
   <script src="app.js"></script>
   <script src="interface-settings.js"></script>
   <script src="optimization.js"></script>

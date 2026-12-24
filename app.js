@@ -112,12 +112,14 @@ function restoreOwnerInvite(){
 }
 function tick(){const d=new Date();document.querySelector("#clock").textContent=d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});document.querySelector("#today").textContent=d.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"});renderNextLesson();}
 function activateTab(name){
- if(!["calendar","schedule","notes"].includes(name))setExtraTabsExpanded(false);
- const all=["calendar","schedule","notes","chat","members","notifications","holidays","history","management","profile","interfaceSettings","optimization","controlCenter"];
+ if(!["home","calendar","schedule","notes"].includes(name))setExtraTabsExpanded(false);
+ const all=["home","calendar","schedule","notes","homework","chat","members","notifications","holidays","history","management","profile","interfaceSettings","optimization","controlCenter"];
  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
  all.forEach(t=>{const view=document.querySelector("#"+t+"View");if(view)view.hidden=t!==name;});
+ if(name==="home"){window.renderDashboard?.();window.loadClassHomework?.();}
  if(name==="calendar"){renderCalendar();renderSelectedEvents();}
  if(name==="notes")renderNotes();
+ if(name==="homework")window.loadClassHomework?.();
  if(name==="chat")loadClassChat();
  if(name==="members")loadClassMembers();
  if(name==="notifications")loadClassNotifications();
@@ -136,9 +138,9 @@ function setExtraTabsExpanded(expanded){extraTabsPanel.hidden=!expanded;extraTab
 extraTabsToggle.addEventListener("click",()=>setExtraTabsExpanded(extraTabsPanel.hidden));
 setExtraTabsExpanded(localStorage.getItem(scopedKey("extraTabsExpanded"))==="1");
 function registerExtraTab(button){const nav=document.querySelector("#extraTabsNav");nav.append(button);extraTabsEmpty.hidden=nav.children.length>0;}
-let activeClassGroupId=null, classChatChannel=null;
+let activeClassGroupId=null, classChatChannel=null, chatReplyTarget=null;
 const extraTabDefs=[
- ["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"],["holidays","☼","Праздники и каникулы"],
+ ["homework","✎","Домашние задания"],["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"],["holidays","☼","Праздники и каникулы"],
  ["history","↺","История"],["management","⚙","Управление"],["profile","◉","Мой профиль"],["interfaceSettings","☷","Настройки интерфейса"],["optimization","⌁","Оптимизация"]
 ];
 let extraTabsHandlersBound=false;
@@ -252,7 +254,7 @@ async function loadCreatorChatOptions(){
  const selected=groups.find(g=>String(g.id)===preferred);document.querySelector("#chatClassLabel").textContent=selected?.class_name||"Класс";
  return true;
 }
-document.querySelector("#creatorChatPicker")?.addEventListener("change",async e=>{const id=Number(e.target.value);if(!Number.isFinite(id)||!id)return;activeClassGroupId=id;const opt=e.target.selectedOptions[0];document.querySelector("#chatClassLabel").textContent=opt?.textContent?.replace(/^Чат /,"")||"Класс";await loadClassChat();});
+document.querySelector("#creatorChatPicker")?.addEventListener("change",async e=>{const id=Number(e.target.value);if(!Number.isFinite(id)||!id)return;activeClassGroupId=id;chatReplyTarget=null;const preview=document.querySelector("#chatReplyPreview");if(preview)preview.hidden=true;const opt=e.target.selectedOptions[0];document.querySelector("#chatClassLabel").textContent=opt?.textContent?.replace(/^Чат /,"")||"Класс";await loadClassChat();});
 let classChatLoadToken=0;
 async function loadClassChat(){
  const host=document.querySelector("#chatMessages");if(!host)return;
@@ -277,24 +279,37 @@ async function loadClassChat(){
  if(status)status.textContent=creator?"Режим создателя: выбери любой класс и пиши в его чат.":"Сообщения видны только участникам твоего класса.";
  const selectedGroupId=activeClassGroupId;
  host.innerHTML='<div class="empty">Загружаю сообщения…</div>';
- const {data,error}=await db.from("class_messages").select("id,sender_id,body,created_at").eq("group_id",selectedGroupId).order("created_at",{ascending:true}).limit(100);
+ const {data,error}=await db.from("class_messages").select("id,sender_id,body,created_at,reply_to_id").eq("group_id",selectedGroupId).order("created_at",{ascending:true}).limit(100);
  if(loadToken!==classChatLoadToken||selectedGroupId!==activeClassGroupId)return;
  if(error){host.textContent="Не удалось загрузить чат: "+error.message;if(status)status.textContent="Ошибка загрузки сообщений.";return;}
  const ids=[...new Set((data||[]).map(x=>x.sender_id))];let profiles=[],roleRows=[];
  if(ids.length){const p=await db.from("user_profiles").select("user_id,display_name").in("user_id",ids);if(!p.error)profiles=p.data||[];}
  const roleResult=await db.rpc("chat_sender_roles",{p_group_id:selectedGroupId});if(!roleResult.error)roleRows=roleResult.data||[];
+ const messageIds=(data||[]).map(x=>x.id);let reactionRows=[];
+ if(messageIds.length){const rr=await db.from("class_message_reactions").select("id,message_id,user_id,reaction").in("message_id",messageIds);if(!rr.error)reactionRows=rr.data||[];}
  if(loadToken!==classChatLoadToken||selectedGroupId!==activeClassGroupId)return;
  const names=new Map(profiles.map(x=>[x.user_id,x.display_name||"Участник"]));
  const roles=new Map(roleRows.map(x=>[x.user_id,x]));
- renderClassMessages(data||[],names,roles);
+ renderClassMessages(data||[],names,roles,reactionRows);
  if(classChatChannel)db.removeChannel(classChatChannel);
- classChatChannel=db.channel("class-chat-"+selectedGroupId).on("postgres_changes",{event:"*",schema:"public",table:"class_messages",filter:"group_id=eq."+selectedGroupId},()=>loadClassChat()).subscribe();
+ classChatChannel=db.channel("class-chat-"+selectedGroupId)
+  .on("postgres_changes",{event:"*",schema:"public",table:"class_messages",filter:"group_id=eq."+selectedGroupId},()=>loadClassChat())
+  .on("postgres_changes",{event:"*",schema:"public",table:"class_message_reactions"},()=>loadClassChat())
+  .subscribe();
 }
-function renderClassMessages(rows,names=new Map(),roles=new Map()){
+function renderClassMessages(rows,names=new Map(),roles=new Map(),reactionRows=[]){
  const host=document.querySelector("#chatMessages");if(!host)return;host.innerHTML="";
  if(!rows.length){host.innerHTML='<div class="empty">Сообщений пока нет. Начни разговор!</div>';return;}
+ const reactionsByMessage=new Map();
+ reactionRows.forEach(r=>{const list=reactionsByMessage.get(r.message_id)||[];list.push(r);reactionsByMessage.set(r.message_id,list);});
  rows.forEach(m=>{
   const card=document.createElement("article");card.className="chat-message"+(m.sender_id===currentUser?.id?" own":"");
+  if(m.reply_to_id){
+   const parent=rows.find(x=>x.id===m.reply_to_id);
+   const quote=document.createElement("div");quote.className="chat-reply-quote";
+   quote.textContent=parent?"Ответ на: "+(names.get(parent.sender_id)||"Участник")+" — "+parent.body.slice(0,120):"Ответ на сообщение";
+   card.append(quote);
+  }
   const body=document.createElement("p");body.textContent=m.body;
   const meta=document.createElement("div");meta.className="chat-message-meta";
   const author=document.createElement("strong");author.className="chat-message-author";author.textContent=m.sender_id===currentUser?.id?"Ты":(names.get(m.sender_id)||"Участник");
@@ -307,14 +322,54 @@ function renderClassMessages(rows,names=new Map(),roles=new Map()){
   else roleLabel="Участник";
   const badge=document.createElement("span");badge.className="chat-role-badge"+(role?.is_platform_creator?" creator":role?.is_platform_admin?" admin":"");badge.textContent=roleLabel;meta.append(badge);
   const date=document.createElement("small");date.className="chat-message-date";date.textContent=new Date(m.created_at).toLocaleString("ru-RU",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
-  card.append(body,meta,date);host.append(card);
- });host.scrollTop=host.scrollHeight;
+  const tools=document.createElement("div");tools.className="chat-message-tools";
+  const reply=document.createElement("button");reply.type="button";reply.className="chat-tool-btn";reply.textContent="↩ Ответить";
+  reply.addEventListener("click",()=>{chatReplyTarget={id:m.id,body:m.body,author:author.textContent};const preview=document.querySelector("#chatReplyPreview");const text=document.querySelector("#chatReplyText");if(text)text.textContent="Ответ для "+author.textContent+": "+m.body.slice(0,100);if(preview)preview.hidden=false;document.querySelector("#chatMessageInput")?.focus();});
+  tools.append(reply);
+  const messageReactions=reactionsByMessage.get(m.id)||[];
+  ["👍","❤️","😂","👏"].forEach(emoji=>{
+   const own=messageReactions.find(r=>r.user_id===currentUser?.id&&r.reaction===emoji);
+   const count=messageReactions.filter(r=>r.reaction===emoji).length;
+   const button=document.createElement("button");button.type="button";button.className="chat-reaction"+(own?" active":"");button.textContent=emoji+(count?" "+count:"");
+   button.setAttribute("aria-label",emoji+" "+count);
+   button.addEventListener("click",async()=>{
+    button.disabled=true;
+    const result=own?await db.from("class_message_reactions").delete().eq("id",own.id):await db.from("class_message_reactions").insert({message_id:m.id,user_id:currentUser.id,reaction:emoji});
+    if(result.error){setExtraStatus("chatStatus","Не удалось сохранить реакцию: "+result.error.message);button.disabled=false;return;}
+    await loadClassChat();
+   });
+   tools.append(button);
+  });
+  card.append(body,meta,date,tools);host.append(card);
+ });
+ host.scrollTop=host.scrollHeight;
 }
-document.querySelector("#chatForm")?.addEventListener("submit",async e=>{e.preventDefault();const field=document.querySelector("#chatMessageInput"),body=field.value.trim();if(!currentUser){setExtraStatus("chatStatus","Сначала войди в аккаунт.");return;}if(!body)return;if(!activeClassGroupId){await loadClassChat();if(!activeClassGroupId){setExtraStatus("chatStatus","Нет доступа к чату: сначала вступи в класс.");return;}}const button=e.submitter||document.querySelector("#chatForm button[type=submit]");if(button)button.disabled=true;const {error}=await db.from("class_messages").insert({group_id:activeClassGroupId,sender_id:currentUser.id,body});if(button)button.disabled=false;if(error){setExtraStatus("chatStatus","Не удалось отправить сообщение: "+error.message);return;}field.value="";setExtraStatus("chatStatus","Сообщение отправлено.");await loadClassChat();});
+document.querySelector("#chatReplyCancel")?.addEventListener("click",()=>{chatReplyTarget=null;const preview=document.querySelector("#chatReplyPreview");if(preview)preview.hidden=true;});
+document.querySelector("#chatForm")?.addEventListener("submit",async e=>{
+ e.preventDefault();
+ const field=document.querySelector("#chatMessageInput"),body=field.value.trim();
+ if(!currentUser){setExtraStatus("chatStatus","Сначала войди в аккаунт.");return;}
+ if(!body)return;
+ if(!activeClassGroupId){await loadClassChat();if(!activeClassGroupId){setExtraStatus("chatStatus","Нет доступа к чату: сначала вступи в класс.");return;}}
+ const button=e.submitter||document.querySelector("#chatForm button[type=submit]");
+ if(button)button.disabled=true;
+ const {error}=await db.from("class_messages").insert({group_id:activeClassGroupId,sender_id:currentUser.id,body,reply_to_id:chatReplyTarget?.id||null});
+ if(button)button.disabled=false;
+ if(error){setExtraStatus("chatStatus","Не удалось отправить сообщение: "+error.message);return;}
+ field.value="";chatReplyTarget=null;
+ const preview=document.querySelector("#chatReplyPreview");if(preview)preview.hidden=true;
+ setExtraStatus("chatStatus","Сообщение отправлено.");
+ await loadClassChat();
+});
 async function loadClassNotifications(){
  const host=document.querySelector("#classNotificationsList");if(!host)return;if(!currentUser){host.innerHTML='<div class="empty">Войди в аккаунт, чтобы видеть уведомления.</div>';return;}
  const {data,error}=await db.from("class_notifications").select("id,title,body,notification_type,created_at,read_at").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(80);
- if(error){host.textContent="Не удалось загрузить уведомления: "+error.message;return;}host.innerHTML="";
+ if(error){host.textContent="Не удалось загрузить уведомления: "+error.message;return;}
+ window.schoolUnreadCount=(data||[]).filter(n=>!n.read_at).length;
+ const notificationTab=document.querySelector('#extraTabsNav [data-tab="notifications"]');
+ if(notificationTab){let badge=notificationTab.querySelector(".tab-badge");if(!badge){badge=document.createElement("b");badge.className="tab-badge";notificationTab.append(badge);}badge.textContent=window.schoolUnreadCount?String(window.schoolUnreadCount):"";badge.hidden=!window.schoolUnreadCount;}
+ window.renderDashboard?.();
+ host.innerHTML="";
  if(!data?.length){host.innerHTML='<div class="empty">Новых уведомлений пока нет.</div>';return;}
  data.forEach(n=>{const card=document.createElement("article");card.className="notification-row"+(n.read_at?" read":"");const title=document.createElement("strong");title.textContent=n.title;const body=document.createElement("p");body.textContent=n.body;const date=document.createElement("small");date.textContent=new Date(n.created_at).toLocaleString("ru-RU");card.append(title,body,date);if(!n.read_at){const btn=document.createElement("button");btn.className="ghost";btn.textContent="Прочитано";btn.onclick=async()=>{const {error}=await db.from("class_notifications").update({read_at:new Date().toISOString()}).eq("id",n.id);if(error){setExtraStatus("chatStatus",error.message);return;}loadClassNotifications();};card.append(btn);}host.append(card);});
 }
@@ -827,7 +882,7 @@ document.querySelector("#joinClassForm").onsubmit=async e=>{
 };
 
 async function ensurePersonalSchedule(profile){if(!currentUser||profile?.schedule_mode!=="personal"||profile.class_name?.trim()!=="10А"||profile.schedule_template_copied_at)return profile;const existing=await db.from("user_schedule_entries").select("id").limit(1);if(existing.error)throw existing.error;if(existing.data?.length){const marked=await db.from("user_profiles").update({schedule_template_copied_at:new Date().toISOString()}).eq("user_id",currentUser.id).select().single();if(marked.error)throw marked.error;return marked.data;}const source=await db.from("schedule_entries").select("lesson_date,lesson_number,subject,room,start_time,end_time,status,note").eq("class_name","10А").order("lesson_date").order("lesson_number");if(source.error)throw source.error;if(!source.data?.length)throw new Error("Общий шаблон расписания 10А пока пуст.");const copied=await db.from("user_schedule_entries").insert(source.data);if(copied.error)throw copied.error;const marked=await db.from("user_profiles").update({schedule_template_copied_at:new Date().toISOString()}).eq("user_id",currentUser.id).select().single();if(marked.error)throw marked.error;return marked.data;}
-async function enterApp(user,profile){currentUser=user;applyTheme(readStore(scopedKey("calendarTheme"),"dark"));applyAppearance(readAppearance());if(user&&profile)saveStore("profileCache_"+user.id,profile);try{profile=await ensurePersonalSchedule(profile);}catch(error){console.error(error);document.querySelector("#setupMessage").textContent="Не удалось подготовить личную копию расписания: "+error.message;}userProfile=profile;localEvents=readStore(scopedKey("schoolCalendarEvents"),[]);notes=readStore(scopedKey("schoolCalendarNotes"),[]);document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#appShell").hidden=false;document.querySelector("#accountLabel").textContent=user?(profile.display_name||user.email)+" · "+(profile.class_name==="10А"?"10А · личная версия":profile.class_name):"Гостевой режим · 10А";document.querySelector("#profileOpen").textContent="⚙ "+(user?(profile.display_name||"Профиль"):"Гость");const personal=!!user&&profile?.schedule_mode==="personal";document.querySelector("h1 span").textContent=personal?profile.class_name:"10А";document.title="Календарь · "+(personal?profile.class_name:"10А");document.querySelector("#addLessonOpen").hidden=!personal;document.querySelector(".bell-panel").hidden=false;document.querySelector("#lessonForm").hidden=true;renderDays();updateOfflineUi();await loadSchedule();await loadCloudEvents();renderNotes();await loadClassAccess();setupExtraTabs();activateTab(readStore(scopedKey("calendarStartTab"),"schedule"));}
+async function enterApp(user,profile){currentUser=user;applyTheme(readStore(scopedKey("calendarTheme"),"dark"));applyAppearance(readAppearance());if(user&&profile)saveStore("profileCache_"+user.id,profile);try{profile=await ensurePersonalSchedule(profile);}catch(error){console.error(error);document.querySelector("#setupMessage").textContent="Не удалось подготовить личную копию расписания: "+error.message;}userProfile=profile;localEvents=readStore(scopedKey("schoolCalendarEvents"),[]);notes=readStore(scopedKey("schoolCalendarNotes"),[]);document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#appShell").hidden=false;document.querySelector("#accountLabel").textContent=user?(profile.display_name||user.email)+" · "+(profile.class_name==="10А"?"10А · личная версия":profile.class_name):"Гостевой режим · 10А";document.querySelector("#profileOpen").textContent="⚙ "+(user?(profile.display_name||"Профиль"):"Гость");const personal=!!user&&profile?.schedule_mode==="personal";document.querySelector("h1 span").textContent=personal?profile.class_name:"10А";document.title="Календарь · "+(personal?profile.class_name:"10А");document.querySelector("#addLessonOpen").hidden=!personal;document.querySelector(".bell-panel").hidden=false;document.querySelector("#lessonForm").hidden=true;renderDays();updateOfflineUi();await loadSchedule();await loadCloudEvents();renderNotes();await loadClassAccess();setupExtraTabs();activateTab(readStore(scopedKey("calendarStartTab"),"home"));}
 function showSetup(user){currentUser=user;document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=false;document.querySelector("#appShell").hidden=true;document.querySelector("#profileName").value=user.user_metadata?.display_name||"";}
 async function authAction(mode){const email=document.querySelector("#authEmail").value.trim(),password=document.querySelector("#authPassword").value,msg=document.querySelector("#authMessage");if(!email||password.length<8){msg.textContent="Укажи почту и пароль не короче 8 символов.";return;}msg.textContent="Подождите…";const r=mode==="signup"?await db.auth.signUp({email,password,options:{emailRedirectTo:"https://avaangaard.github.io/My-first-project/"}}):await db.auth.signInWithPassword({email,password});if(r.error){msg.textContent=r.error.message;return;}if(mode==="signup"&&!r.data.session){msg.textContent="Проверь почту и подтверди регистрацию, затем войди.";return;}const u=r.data.user;if(!u){msg.textContent="Не удалось получить аккаунт.";return;}const allowed=await checkMyAppAccess();if(allowed===false){await db.auth.signOut();msg.textContent="Доступ к приложению отключён создателем. Обратись к владельцу приложения.";return;}if(allowed===null){msg.textContent="Не удалось проверить доступ. Попробуй ещё раз.";return;}try{const p=await getProfile(u);if(p)await enterApp(u,p);else showSetup(u);}catch(e){msg.textContent=e.message;}}
 document.querySelector("#signInBtn").onclick=()=>authAction("signin");document.querySelector("#signUpBtn").onclick=()=>authAction("signup");

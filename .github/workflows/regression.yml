@@ -17,6 +17,7 @@ jobs:
           node --check app.js
           node --check interface-settings.js
           node --check optimization.js
+          node --check homework.js
           node --check sw.js
       - name: Regression tests
         run: node --test tests/*.test.mjs
