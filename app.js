@@ -47,6 +47,29 @@ async function load(){
   renderLessons();
 }
 document.querySelector("#refresh").onclick=load;
+document.querySelector("#reloadApp").onclick=async()=>{
+  const button=document.querySelector("#reloadApp");
+  button.disabled=true;
+  button.textContent="Проверяю обновления…";
+  try{
+    if("serviceWorker" in navigator){
+      const registration=await navigator.serviceWorker.getRegistration("./");
+      if(registration){
+        await registration.update();
+        if(registration.waiting) registration.waiting.postMessage({type:"SKIP_WAITING"});
+        if(registration.installing){
+          await new Promise(resolve=>{
+            const worker=registration.installing;
+            if(!worker){resolve();return;}
+            worker.addEventListener("statechange",()=>{if(worker.state==="activated"||worker.state==="redundant")resolve();});
+            setTimeout(resolve,5000);
+          });
+        }
+      }
+    }
+  }catch(error){console.warn("Не удалось проверить обновление:",error);}
+  window.location.reload();
+};
 document.querySelector("#prevWeek").onclick=()=>shiftWeek(-1);
 document.querySelector("#nextWeek").onclick=()=>shiftWeek(1);
 db.channel("schedule-live").on("postgres_changes",{event:"*",schema:"public",table:"schedule_entries"},()=>load()).subscribe();
