@@ -1,170 +1,84 @@
 import SwiftUI
 
-struct ContentView: View {
-    @Environment(AppModel.self) private var model
-    @State private var email = ""
-    @State private var password = ""
-    @State private var showingSignUp = false
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if model.isAuthenticated {
-                    dashboard
-                } else {
-                    signInForm
-                }
-            }
-            .navigationTitle("School Hub")
-            .toolbar {
-                if model.isAuthenticated {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Выйти") { Task { await model.signOut() } }
-                    }
-                }
-            }
-        }
-        .task { await model.restoreSession() }
-        .tint(.indigo)
-    }
-
-    private var signInForm: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            Image(systemName: "graduationcap.fill")
-                .font(.system(size: 48, weight: .semibold))
-                .foregroundStyle(.indigo)
-            Text("Твоя школьная жизнь — в одном месте")
-                .font(.title2.bold())
-                .multilineTextAlignment(.center)
-
-            VStack(spacing: 12) {
-                TextField("Электронная почта", text: $email)
-                    .textContentType(.emailAddress)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .textFieldStyle(.roundedBorder)
-
-                SecureField("Пароль", text: $password)
-                    .textContentType(showingSignUp ? .newPassword : .password)
-                    .textFieldStyle(.roundedBorder)
-            }
-
-            Button {
-                Task {
-                    if showingSignUp {
-                        await model.signUp(email: email, password: password)
-                    } else {
-                        await model.signIn(email: email, password: password)
-                    }
-                }
-            } label: {
-                HStack {
-                    if model.isLoading { ProgressView().tint(.white) }
-                    Text(showingSignUp ? "Создать аккаунт" : "Войти")
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 13)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(model.isLoading || email.isEmpty || password.count < 8)
-
-            Button(showingSignUp ? "Уже есть аккаунт? Войти" : "Создать аккаунт") {
-                showingSignUp.toggle()
-                model.errorMessage = nil
-            }
-            .font(.footnote)
-
-            if let message = model.errorMessage {
-                Text(message)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-                    .multilineTextAlignment(.center)
-            }
-            Spacer()
-        }
-        .padding(24)
-    }
-
-    private var dashboard: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("SCHOOL HUB")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
-                    Text(model.displayName.isEmpty ? "Твоё расписание" : "Привет, \(model.displayName)")
-                        .font(.largeTitle.bold())
-                    Text("Класс \(model.className)")
-                        .foregroundStyle(.secondary)
-                }
-
-                if let result = model.nextLesson {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text(result.isCurrent ? "СЕЙЧАС ИДЁТ" : "СЛЕДУЮЩИЙ УРОК")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.secondary)
-                        Text(result.lesson.subject)
-                            .font(.title.bold())
-                        Label("Кабинет: \(result.lesson.room ?? "—")", systemImage: "door.left.hand.open")
-                        Label(
-                            result.isCurrent ? "До конца урока" : "Начало урока",
-                            systemImage: "clock"
-                        )
-                        Text(result.isCurrent ? result.lesson.endsAt.formatted(date: .omitted, time: .shortened) : result.lesson.startsAt.formatted(date: .omitted, time: .shortened))
-                            .font(.title3.monospacedDigit().weight(.semibold))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20)
-                    .background(.indigo.opacity(0.13), in: RoundedRectangle(cornerRadius: 24))
-                } else {
-                    ContentUnavailableView(
-                        "Ближайших уроков нет",
-                        systemImage: "calendar",
-                        description: Text("Проверь расписание или обнови данные.")
-                    )
-                }
-
-                HStack {
-                    Text("Расписание недели")
-                        .font(.title2.bold())
-                    Spacer()
-                    Button {
-                        Task { await model.refresh() }
-                    } label: {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                    .accessibilityLabel("Обновить расписание")
-                }
-
-                ForEach(model.lessons) { lesson in
-                    HStack(spacing: 14) {
-                        Text(String(lesson.lesson_number))
-                            .font(.headline.monospacedDigit())
-                            .frame(width: 30, height: 36)
-                            .background(.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(lesson.subject).font(.body.weight(.semibold))
-                            Text("Кабинет \(lesson.room ?? "—")")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text("\(lesson.start_time.prefix(5))–\(lesson.end_time.prefix(5))")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(12)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-                }
-
-                if let message = model.errorMessage {
-                    Text(message).font(.footnote).foregroundStyle(.red)
-                }
-            }
-            .padding()
-        }
-        .refreshable { await model.refresh() }
-    }
+struct ContentView:View{
+ @Environment(AppModel.self) private var model
+ @State private var email="";@State private var password="";@State private var signup=false
+ var body:some View{
+  Group{if model.isAuthenticated{SchoolHubTabs()}else{NavigationStack{VStack(spacing:18){
+   Spacer();Image(systemName:"graduationcap.fill").font(.system(size:52)).foregroundStyle(.indigo)
+   Text("School Hub").font(.largeTitle.bold());Text("Твоя школьная жизнь — в одном месте").foregroundStyle(.secondary)
+   TextField("Электронная почта",text:$email).textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().textFieldStyle(.roundedBorder)
+   SecureField("Пароль",text:$password).textContentType(signup ? .newPassword:.password).textFieldStyle(.roundedBorder)
+   Button(signup ? "Создать аккаунт":"Войти"){Task{if signup{await model.signUp(email:email,password:password)}else{await model.signIn(email:email,password:password)}}}.buttonStyle(.borderedProminent).disabled(model.isLoading || email.isEmpty || password.count<8)
+   Button(signup ? "Уже есть аккаунт? Войти":"Создать аккаунт"){signup.toggle()}.font(.footnote)
+   if let error=model.errorMessage{Text(error).font(.footnote).foregroundStyle(.red)}
+   Spacer()
+  }.padding(24).navigationBarHidden(true)}}}
+  .task{await model.restoreSession()}.tint(.indigo).preferredColorScheme(model.preferredColorScheme)
+ }
+}
+struct SchoolHubTabs:View{var body:some View{TabView{
+ ScheduleNativeView().tabItem{Label("Расписание",systemImage:"calendar.day.timeline.left")}
+ CalendarNativeView().tabItem{Label("Календарь",systemImage:"calendar")}
+ NotesNativeView().tabItem{Label("Заметки",systemImage:"note.text")}
+ HomeworkNativeView().tabItem{Label("Задания",systemImage:"book.closed")}
+ ChatNativeView().tabItem{Label("Чат",systemImage:"bubble.left.and.bubble.right")}
+ MoreNativeView().tabItem{Label("Ещё",systemImage:"square.grid.2x2")}
+}}}
+struct ScheduleNativeView:View{
+ @Environment(AppModel.self) private var m
+ var body:some View{NavigationStack{List{
+  if let n=m.nextLesson{Section(n.isCurrent ? "Сейчас идёт":"Следующий урок"){VStack(alignment:.leading,spacing:7){Text(n.lesson.subject).font(.title2.bold());Label("Кабинет: \(n.lesson.room ?? "—")",systemImage:"door.left.hand.open");Text(n.isCurrent ? "До звонка":"До начала").font(.caption).foregroundStyle(.secondary);Text(n.isCurrent ? n.lesson.endsAt.formatted(date:.omitted,time:.shortened):n.lesson.startsAt.formatted(date:.omitted,time:.shortened)).font(.title3.monospacedDigit().bold())}}}
+  Section("Расписание недели"){ForEach(m.lessons){l in HStack{VStack(alignment:.leading){Text(l.subject).font(.headline);Text("\(l.lesson_date) · кабинет \(l.room ?? "—")").font(.caption).foregroundStyle(.secondary)};Spacer();Text("\(l.start_time.prefix(5))–\(l.end_time.prefix(5))").font(.caption.monospacedDigit())}}}
+ }.navigationTitle("Расписание").toolbar{Button{Task{await m.refresh()}}label:{Image(systemName:"arrow.clockwise")}}.refreshable{await m.refresh()}}}
+}
+struct CalendarNativeView:View{
+ @Environment(AppModel.self) private var m
+ @State private var date=Date();@State private var title="";@State private var time="";@State private var note="";@State private var adding=false
+ private var key:String{Self.df.string(from:date)}
+ private static let df:DateFormatter={let f=DateFormatter();f.locale=Locale(identifier:"en_US_POSIX");f.dateFormat="yyyy-MM-dd";return f}()
+ var body:some View{NavigationStack{List{
+  Section("Дата"){DatePicker("Выбрать дату",selection:$date,displayedComponents:.date);Button("Добавить событие"){adding=true}}
+  Section("Личные события"){let rows=m.events.filter{$0.event_date==key};if rows.isEmpty{Text("На эту дату событий нет.").foregroundStyle(.secondary)}
+   ForEach(rows){e in VStack(alignment:.leading){Text(e.title).font(.headline);if let t=e.start_time{Text(t).font(.caption)};if let n=e.note{Text(n)}}.swipeActions{Button("Удалить",role:.destructive){Task{await m.deleteEvent(e)}}}}
+  }
+ }.navigationTitle("Календарь").sheet(isPresented:$adding){NavigationStack{Form{TextField("Название",text:$title);TextField("Время",text:$time);TextField("Примечание",text:$note,axis:.vertical)}.navigationTitle("Новое событие").toolbar{
+  ToolbarItem(placement:.cancellationAction){Button("Отмена"){adding=false}}
+  ToolbarItem(placement:.confirmationAction){Button("Сохранить"){Task{await m.addEvent(date:key,title:title,time:time.isEmpty ? nil:time,note:note.isEmpty ? nil:note);title="";time="";note="";adding=false}}.disabled(title.trimmingCharacters(in:.whitespaces).isEmpty)}
+ }}}}}
+}
+struct NotesNativeView:View{
+ @Environment(AppModel.self) private var m
+ @State private var title="";@State private var bodyText=""
+ var body:some View{NavigationStack{List{
+  Section("Новая заметка"){TextField("Заголовок",text:$title);TextField("Текст",text:$bodyText,axis:.vertical).lineLimit(3...7);Button("Сохранить"){let t=title.trimmingCharacters(in:.whitespacesAndNewlines),b=bodyText.trimmingCharacters(in:.whitespacesAndNewlines);Task{await m.saveNote(title:t,body:b);title="";bodyText=""}}.disabled(title.isEmpty || bodyText.isEmpty)}
+  Section("Мои заметки"){ForEach(m.notes){n in VStack(alignment:.leading){Text(n.title).font(.headline);Text(n.body);Text(n.updated_at).font(.caption2).foregroundStyle(.secondary)}.swipeActions{Button("Удалить",role:.destructive){Task{await m.deleteNote(n)}}}}}
+ }.navigationTitle("Заметки")}}
+}
+struct HomeworkNativeView:View{
+ @Environment(AppModel.self) private var m
+ var body:some View{NavigationStack{List{
+  if m.groupID == nil{ContentUnavailableView("Нет подключённого класса",systemImage:"person.3")}else if m.homework.isEmpty{ContentUnavailableView("Заданий пока нет",systemImage:"book.closed")}
+  ForEach(m.homework){h in VStack(alignment:.leading,spacing:6){Text(h.subject.isEmpty ? "Общее задание":h.subject).font(.caption.bold()).foregroundStyle(.secondary);Text(h.title).font(.headline);if !h.description.isEmpty{Text(h.description)};if let due=h.due_at{Text("Срок: \(due)").font(.caption).foregroundStyle(.secondary)};Button(m.completedHomework.contains(h.id) ? "Отменить выполнение":"Отметить выполненным"){Task{await m.toggleHomework(h)}}.buttonStyle(.bordered)}.padding(.vertical,5)}
+ }.navigationTitle("Домашние задания").refreshable{await m.refresh()}}}
+}
+struct ChatNativeView:View{
+ @Environment(AppModel.self) private var m
+ @State private var draft=""
+ var body:some View{NavigationStack{VStack(spacing:0){
+  if m.groupID == nil{ContentUnavailableView("Нет доступа к чату",systemImage:"bubble.left.and.bubble.right",description:Text("Сначала вступи в класс."))}
+  else{List(m.messages){msg in VStack(alignment:.leading,spacing:5){Text("Участник · \(msg.sender_id.uuidString.prefix(8))").font(.caption.bold()).foregroundStyle(.secondary);Text(msg.body);Text(msg.created_at).font(.caption2).foregroundStyle(.tertiary)}}
+   HStack{TextField("Сообщение классу…",text:$draft,axis:.vertical).textFieldStyle(.roundedBorder);Button{let s=draft.trimmingCharacters(in:.whitespacesAndNewlines);guard !s.isEmpty else{return};Task{await m.sendMessage(s);draft=""}}label:{Image(systemName:"arrow.up.circle.fill").font(.title)}.disabled(draft.trimmingCharacters(in:.whitespaces).isEmpty)}.padding()
+  }
+ }.navigationTitle("Чат класса").toolbar{Button{Task{await m.refresh()}}label:{Image(systemName:"arrow.clockwise")}}}}
+}
+struct MoreNativeView:View{
+ @Environment(AppModel.self) private var m
+ var body:some View{NavigationStack{List{
+  Section("Оформление"){Picker("Тема",selection:Binding(get:{m.preferredColorScheme == .light ? "light":"dark"},set:{m.setAppearance($0)})){Text("Тёмная").tag("dark");Text("Светлая").tag("light")}.pickerStyle(.segmented)}
+  Section("Аккаунт"){LabeledContent("Имя",value:m.displayName.isEmpty ? "Не указано":m.displayName);LabeledContent("Класс",value:m.className);LabeledContent("Роль",value:m.memberRole);LabeledContent("Администратор",value:m.isPlatformAdmin ? "Да":"Нет")}
+  Section("Участники"){ForEach(m.members){x in HStack{Text(x.user_id.uuidString.prefix(8));Spacer();Text(x.member_role).foregroundStyle(.secondary)}}}
+  Section("Уведомления"){ForEach(m.notifications){n in Button{if n.read_at == nil{Task{await m.markRead(n)}}}label:{VStack(alignment:.leading){Text(n.title).font(.headline);Text(n.body).font(.subheadline).foregroundStyle(.secondary);Text(n.created_at).font(.caption2).foregroundStyle(.tertiary)}}.buttonStyle(.plain)}}
+  Section{Button("Обновить данные"){Task{await m.refresh()}};Button("Выйти из аккаунта",role:.destructive){Task{await m.signOut()}}}
+ }.navigationTitle("Ещё")}}
 }

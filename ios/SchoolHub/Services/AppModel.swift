@@ -3,118 +3,70 @@ import Observation
 import SwiftUI
 import WidgetKit
 
-@MainActor
-@Observable
-final class AppModel {
-    private let service = SupabaseService()
+@MainActor @Observable final class AppModel {
+ private let service=SupabaseService()
+ var isAuthenticated=false;var isLoading=false;var errorMessage:String?
+ var displayName="";var className="10А";var lessons:[SchoolLesson]=[]
+ var notes:[PersonalSchoolNote]=[];var events:[SchoolCalendarEvent]=[]
+ var homework:[HomeworkItem]=[];var completedHomework:Set<Int64>=[]
+ var messages:[ChatMessage]=[];var members:[ClassMember]=[];var notifications:[ClassNotification]=[]
+ var groupID:Int64?;var isPlatformAdmin=false;var memberRole="Участник"
+ var preferredColorScheme:ColorScheme?=UserDefaults.standard.string(forKey:"schoolhub.appearance")=="light" ? .light:.dark
+ var nextLesson:NextLessonResolver.Result?{NextLessonResolver.currentOrNext(in:lessons.compactMap(\.widgetLesson),at:.now)}
+ func setAppearance(_ value:String){UserDefaults.standard.set(value,forKey:"schoolhub.appearance");preferredColorScheme=value=="light" ? .light:.dark}
 
-    var isAuthenticated = false
-    var isLoading = false
-    var email = ""
-    var password = ""
-    var errorMessage: String?
-    var displayName = ""
-    var className = "10А"
-    var lessons: [SchoolLesson] = []
-    var preferredColorScheme: ColorScheme? = .dark
-
-    var nextLesson: NextLessonResolver.Result? {
-        let widgets = lessons.compactMap(\.widgetLesson)
-        return NextLessonResolver.currentOrNext(in: widgets, at: .now)
-    }
-
-    func restoreSession() async {
-        do {
-            guard let userID = try await service.currentUserID() else { return }
-            isAuthenticated = true
-            await loadProfileAndSchedule(userID: userID)
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    func signIn(email: String, password: String) async {
-        await performAuth {
-            try await service.signIn(email: email, password: password)
-        }
-    }
-
-    func signUp(email: String, password: String) async {
-        await performAuth {
-            try await service.signUp(email: email, password: password)
-        }
-    }
-
-    private func performAuth(_ operation: () async throws -> Void) async {
-        isLoading = true
-        errorMessage = nil
-        defer { isLoading = false }
-
-        do {
-            try await operation()
-            guard let userID = try await service.currentUserID() else {
-                errorMessage = "Аккаунт создан. Если включено подтверждение почты, проверьте письмо и затем войдите."
-                return
-            }
-            isAuthenticated = true
-            await loadProfileAndSchedule(userID: userID)
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    func refresh() async {
-        guard let userID = try? await service.currentUserID() else { return }
-        await loadProfileAndSchedule(userID: userID)
-    }
-
-    private func loadProfileAndSchedule(userID: UUID) async {
-        isLoading = true
-        defer { isLoading = false }
-
-        do {
-            let profile = try await service.profile(for: userID)
-            displayName = profile?.display_name ?? ""
-            className = profile?.class_name ?? "10А"
-
-            let calendar = Calendar.current
-            let today = calendar.startOfDay(for: .now)
-            let weekday = calendar.component(.weekday, from: today)
-            let daysFromMonday = (weekday + 5) % 7
-            let monday = calendar.date(byAdding: .day, value: -daysFromMonday, to: today) ?? today
-            let sunday = calendar.date(byAdding: .day, value: 6, to: monday) ?? today
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = "yyyy-MM-dd"
-
-            lessons = try await service.lessons(
-                profile: profile,
-                from: formatter.string(from: monday),
-                to: formatter.string(from: sunday)
-            )
-
-            let snapshot = WidgetSnapshot(
-                className: className,
-                updatedAt: .now,
-                lessons: lessons.compactMap(\.widgetLesson)
-            )
-            WidgetSnapshotStore.save(snapshot)
-            WidgetCenter.shared.reloadAllTimelines()
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    func signOut() async {
-        do {
-            try await service.signOut()
-            isAuthenticated = false
-            lessons = []
-            displayName = ""
-            WidgetSnapshotStore.clear()
-            WidgetCenter.shared.reloadAllTimelines()
-        } catch {
-            errorMessage = error.localizedDescription
-        }
-    }
+ func restoreSession()async{
+  do{
+   guard let id=try await service.currentUserID() else{return}
+   guard try await service.appAccessAllowed() else{try await service.signOut();errorMessage="Доступ к School Hub отключён владельцем платформы.";WidgetSnapshotStore.clear();WidgetCenter.shared.reloadAllTimelines();return}
+   isAuthenticated=true;await load(userID:id)
+  }catch{errorMessage=error.localizedDescription}
+ }
+ func signIn(email:String,password:String)async{await auth{try await service.signIn(email:email,password:password)}}
+ func signUp(email:String,password:String)async{await auth{try await service.signUp(email:email,password:password)}}
+ private func auth(_ action:()async throws->Void)async{
+  isLoading=true;errorMessage=nil;defer{isLoading=false}
+  do{
+   try await action()
+   guard let id=try await service.currentUserID() else{errorMessage="Аккаунт создан. Подтверди почту, если это требуется, затем войди.";return}
+   guard try await service.appAccessAllowed() else{try await service.signOut();errorMessage="Для аккаунта пока нет доступа к School Hub.";return}
+   isAuthenticated=true;await load(userID:id)
+  }catch{errorMessage=error.localizedDescription}
+ }
+ func refresh()async{guard let id=try? await service.currentUserID() else{return};await load(userID:id)}
+ private func load(userID:UUID)async{
+  isLoading=true;defer{isLoading=false}
+  do{
+   let profile=try await service.profile(for:userID)
+   displayName=profile?.display_name ?? "";className=profile?.class_name ?? "10А"
+   isPlatformAdmin=(try? await service.isPlatformAdmin()) ?? false
+   let membership=try await service.membership(userID:userID)
+   groupID=membership?.group_id;memberRole=membership?.member_role ?? (isPlatformAdmin ? "Администратор":"Нет класса")
+   let cal=Calendar.current;let today=cal.startOfDay(for:.now);let wd=cal.component(.weekday,from:today)
+   let monday=cal.date(byAdding:.day,value:-((wd+5)%7),to:today) ?? today
+   let sunday=cal.date(byAdding:.day,value:6,to:monday) ?? today
+   let f=DateFormatter();f.locale=Locale(identifier:"en_US_POSIX");f.dateFormat="yyyy-MM-dd"
+   let from=f.string(from:monday),to=f.string(from:sunday)
+   lessons=try await service.lessons(profile:profile,from:from,to:to)
+   notes=(try? await service.notes(userID:userID)) ?? []
+   events=(try? await service.calendarEvents(from:from,to:to)) ?? []
+   notifications=(try? await service.notifications(userID:userID)) ?? []
+   if let groupID{
+    homework=(try? await service.homework(groupID:groupID)) ?? []
+    completedHomework=(try? await service.completedHomework(userID:userID,ids:homework.map(\.id))) ?? []
+    messages=(try? await service.messages(groupID:groupID)) ?? []
+    members=(try? await service.members(groupID:groupID)) ?? []
+   }else{homework=[];completedHomework=[];messages=[];members=[]}
+   WidgetSnapshotStore.save(WidgetSnapshot(className:className,updatedAt:.now,lessons:lessons.compactMap(\.widgetLesson)))
+   WidgetCenter.shared.reloadAllTimelines()
+  }catch{errorMessage=error.localizedDescription}
+ }
+ func saveNote(title:String,body:String)async{guard let id=try? await service.currentUserID() else{return};do{try await service.saveNote(userID:id,title:title,body:body);notes=try await service.notes(userID:id)}catch{errorMessage=error.localizedDescription}}
+ func deleteNote(_ n:PersonalSchoolNote)async{do{try await service.deleteNote(id:n.id);notes.removeAll{$0.id==n.id}}catch{errorMessage=error.localizedDescription}}
+ func addEvent(date:String,title:String,time:String?,note:String?)async{do{try await service.addCalendarEvent(date:date,title:title,time:time,note:note);await refresh()}catch{errorMessage=error.localizedDescription}}
+ func deleteEvent(_ e:SchoolCalendarEvent)async{do{try await service.deleteCalendarEvent(id:e.id.rawValue);events.removeAll{$0.id==e.id}}catch{errorMessage=error.localizedDescription}}
+ func toggleHomework(_ h:HomeworkItem)async{guard let id=try? await service.currentUserID() else{return};let done = !completedHomework.contains(h.id);do{try await service.setHomeworkCompleted(id:h.id,userID:id,completed:done);if done{completedHomework.insert(h.id)}else{completedHomework.remove(h.id)}}catch{errorMessage=error.localizedDescription}}
+ func sendMessage(_ text:String)async{guard let groupID,let id=try? await service.currentUserID() else{return};do{try await service.sendMessage(groupID:groupID,userID:id,body:text);messages=try await service.messages(groupID:groupID)}catch{errorMessage=error.localizedDescription}}
+ func markRead(_ n:ClassNotification)async{do{try await service.markNotificationRead(id:n.id.rawValue);if let i=notifications.firstIndex(where:{$0.id==n.id}){notifications[i]=ClassNotification(id:n.id,title:n.title,body:n.body,notification_type:n.notification_type,created_at:n.created_at,read_at:ISO8601DateFormatter().string(from:.now))}}catch{errorMessage=error.localizedDescription}}
+ func signOut()async{do{try await service.signOut();isAuthenticated=false;lessons=[];notes=[];events=[];homework=[];completedHomework=[];messages=[];members=[];notifications=[];groupID=nil;displayName="";WidgetSnapshotStore.clear();WidgetCenter.shared.reloadAllTimelines()}catch{errorMessage=error.localizedDescription}}
 }
