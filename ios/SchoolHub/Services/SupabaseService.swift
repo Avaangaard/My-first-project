@@ -24,13 +24,25 @@ struct SchoolLesson: Decodable, Identifiable {
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        id = try values.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
+        if let stringID = try? values.decode(String.self, forKey: .id) {
+            id = stringID
+        } else if let numericID = try? values.decode(Int.self, forKey: .id) {
+            id = String(numericID)
+        } else {
+            id = UUID().uuidString
+        }
         lesson_date = try values.decode(String.self, forKey: .lesson_date)
         lesson_number = try values.decode(Int.self, forKey: .lesson_number)
         subject = try values.decode(String.self, forKey: .subject)
         start_time = try values.decode(String.self, forKey: .start_time)
         end_time = try values.decode(String.self, forKey: .end_time)
-        room = try values.decodeIfPresent(String.self, forKey: .room)
+        if let stringRoom = try? values.decode(String.self, forKey: .room) {
+            room = stringRoom
+        } else if let numericRoom = try? values.decode(Int.self, forKey: .room) {
+            room = String(numericRoom)
+        } else {
+            room = nil
+        }
         status = try values.decodeIfPresent(String.self, forKey: .status) ?? "scheduled"
     }
 
@@ -100,8 +112,10 @@ final class SupabaseService {
     }
 
     func currentUserID() async throws -> UUID? {
+        let client = try configuredClient()
         do {
-            return try await configuredClient().auth.session.user.id
+            let session = try await client.auth.session
+            return session.user.id
         } catch {
             return nil
         }
@@ -119,7 +133,6 @@ final class SupabaseService {
     }
 
     func lessons(
-        userID: UUID,
         profile: SchoolProfile?,
         from: String,
         to: String

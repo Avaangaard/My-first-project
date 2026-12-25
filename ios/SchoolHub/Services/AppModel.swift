@@ -88,7 +88,6 @@ final class AppModel {
             formatter.dateFormat = "yyyy-MM-dd"
 
             lessons = try await service.lessons(
-                userID: userID,
                 profile: profile,
                 from: formatter.string(from: monday),
                 to: formatter.string(from: sunday)
