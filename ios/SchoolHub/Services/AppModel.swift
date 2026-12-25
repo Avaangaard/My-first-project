@@ -1,3 +1,4 @@
+import ActivityKit
 import Foundation
 import Observation
 import SwiftUI
@@ -59,7 +60,21 @@ import WidgetKit
    }else{homework=[];completedHomework=[];messages=[];members=[]}
    WidgetSnapshotStore.save(WidgetSnapshot(className:className,updatedAt:.now,lessons:lessons.compactMap(\.widgetLesson)))
    WidgetCenter.shared.reloadAllTimelines()
+   await syncLiveActivity()
   }catch{errorMessage=error.localizedDescription}
+ }
+ private func syncLiveActivity() async {
+  guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+  let active = Activity<SchoolHubActivityAttributes>.activities
+  guard let current = nextLesson, current.isCurrent else {
+   for activity in active { await activity.end(nil, dismissalPolicy: .immediate) }
+   return
+  }
+  let upcoming = lessons.compactMap(\.widgetLesson).filter { $0.startsAt >= current.lesson.endsAt }.sorted { $0.startsAt < $1.startsAt }.first
+  let state = SchoolHubActivityAttributes.ContentState(subject: current.lesson.subject, room: current.lesson.room, endsAt: current.lesson.endsAt, nextSubject: upcoming?.subject)
+  let content = ActivityContent(state: state, staleDate: current.lesson.endsAt)
+  if let activity = active.first { await activity.update(content) }
+  else { _ = try? Activity.request(attributes: SchoolHubActivityAttributes(className: className), content: content, pushType: nil) }
  }
  func saveNote(title:String,body:String)async{guard let id=try? await service.currentUserID() else{return};do{try await service.saveNote(userID:id,title:title,body:body);notes=try await service.notes(userID:id)}catch{errorMessage=error.localizedDescription}}
  func deleteNote(_ n:PersonalSchoolNote)async{do{try await service.deleteNote(id:n.id);notes.removeAll{$0.id==n.id}}catch{errorMessage=error.localizedDescription}}
@@ -68,5 +83,5 @@ import WidgetKit
  func toggleHomework(_ h:HomeworkItem)async{guard let id=try? await service.currentUserID() else{return};let done = !completedHomework.contains(h.id);do{try await service.setHomeworkCompleted(id:h.id,userID:id,completed:done);if done{completedHomework.insert(h.id)}else{completedHomework.remove(h.id)}}catch{errorMessage=error.localizedDescription}}
  func sendMessage(_ text:String)async{guard let groupID,let id=try? await service.currentUserID() else{return};do{try await service.sendMessage(groupID:groupID,userID:id,body:text);messages=try await service.messages(groupID:groupID)}catch{errorMessage=error.localizedDescription}}
  func markRead(_ n:ClassNotification)async{do{try await service.markNotificationRead(id:n.id.rawValue);if let i=notifications.firstIndex(where:{$0.id==n.id}){notifications[i]=ClassNotification(id:n.id,title:n.title,body:n.body,notification_type:n.notification_type,created_at:n.created_at,read_at:ISO8601DateFormatter().string(from:.now))}}catch{errorMessage=error.localizedDescription}}
- func signOut()async{do{try await service.signOut();isAuthenticated=false;lessons=[];notes=[];events=[];homework=[];completedHomework=[];messages=[];members=[];notifications=[];groupID=nil;displayName="";WidgetSnapshotStore.clear();WidgetCenter.shared.reloadAllTimelines()}catch{errorMessage=error.localizedDescription}}
+ func signOut()async{do{try await service.signOut();for activity in Activity<SchoolHubActivityAttributes>.activities { await activity.end(nil,dismissalPolicy:.immediate) };isAuthenticated=false;lessons=[];notes=[];events=[];homework=[];completedHomework=[];messages=[];members=[];notifications=[];groupID=nil;displayName="";WidgetSnapshotStore.clear();WidgetCenter.shared.reloadAllTimelines()}catch{errorMessage=error.localizedDescription}}
 }

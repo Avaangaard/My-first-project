@@ -18,7 +18,7 @@ struct SchoolLesson: Decodable, Identifiable {
   return WidgetLesson(id:id,lessonNumber:lesson_number,subject:subject,room:room,startsAt:start,endsAt:end,status:status)
  }
  private static func makeDate(_ day:String,_ time:String)->Date?{
-  let f=DateFormatter();f.locale=Locale(identifier:"en_US_POSIX");f.timeZone=.current;f.dateFormat="yyyy-MM-dd HH:mm:ss"
+  let f=DateFormatter();f.locale=Locale(identifier:"en_US_POSIX");f.timeZone = .current;f.dateFormat="yyyy-MM-dd HH:mm:ss"
   return f.date(from:day+" "+(time.count==5 ? time+":00":String(time.prefix(8))))
  }
 }
