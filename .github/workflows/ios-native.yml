@@ -1,0 +1,52 @@
+name: School Hub iOS and Web checks
+
+on:
+  push:
+    branches: [school-hub-native-ios]
+  pull_request:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-native.yml"
+      - "app.js"
+      - "index.html"
+      - "styles.css"
+      - "school-hub-2.js"
+      - "tests/**"
+
+jobs:
+  web-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: JavaScript syntax
+        run: |
+          node --check app.js
+          node --check interface-settings.js
+          node --check optimization.js
+          node --check homework.js
+          node --check school-hub-2.js
+          node --check sw.js
+      - name: Existing web regression tests
+        run: node --test tests/*.test.mjs
+
+  ios-build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Build native app and WidgetKit extension
+        run: |
+          xcodebuild \
+            -project ios/SchoolHub.xcodeproj \
+            -scheme SchoolHub \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
