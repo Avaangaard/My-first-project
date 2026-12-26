@@ -51,7 +51,7 @@ struct CalendarNativeView:View{
   Section("Личные события"){let rows=m.events.filter{$0.event_date==key};if rows.isEmpty{Text("На эту дату событий нет.").foregroundStyle(.secondary)}
    ForEach(rows){e in VStack(alignment:.leading){Text(e.title).font(.headline);if let t=e.start_time{Text(t).font(.caption)};if let n=e.note{Text(n)}}.swipeActions{Button("Удалить",role:.destructive){Task{await m.deleteEvent(e)}}}}
   }
- }.navigationTitle("Календарь").sheet(isPresented:$adding){NavigationStack{Form{TextField("Название",text:$title);TextField("Время",text:$time);TextField("Примечание",text:$note,axis:.vertical)}.navigationTitle("Новое событие").toolbar{
+ }.navigationTitle("Календарь").task{await m.refreshCalendar(around:date)}.onChange(of:date){_,newDate in Task{await m.refreshCalendar(around:newDate)}}.sheet(isPresented:$adding){NavigationStack{Form{TextField("Название",text:$title);TextField("Время",text:$time);TextField("Примечание",text:$note,axis:.vertical)}.navigationTitle("Новое событие").toolbar{
   ToolbarItem(placement:.cancellationAction){Button("Отмена"){adding=false}}
   ToolbarItem(placement:.confirmationAction){Button("Сохранить"){Task{await m.addEvent(date:key,title:title,time:time.isEmpty ? nil:time,note:note.isEmpty ? nil:note);title="";time="";note="";adding=false}}.disabled(title.trimmingCharacters(in:.whitespaces).isEmpty)}
  }}}}}
@@ -79,7 +79,7 @@ struct ChatNativeView:View{
   else{List(m.messages){msg in VStack(alignment:.leading,spacing:5){Text("Участник · \(msg.sender_id.uuidString.prefix(8))").font(.caption.bold()).foregroundStyle(.secondary);Text(msg.body);Text(msg.created_at).font(.caption2).foregroundStyle(.tertiary)}}
    HStack{TextField("Сообщение классу…",text:$draft,axis:.vertical).textFieldStyle(.roundedBorder);Button{let s=draft.trimmingCharacters(in:.whitespacesAndNewlines);guard !s.isEmpty else{return};Task{await m.sendMessage(s);draft=""}}label:{Image(systemName:"arrow.up.circle.fill").font(.title)}.disabled(draft.trimmingCharacters(in:.whitespaces).isEmpty)}.padding()
   }
- }.navigationTitle("Чат класса").toolbar{Button{Task{await m.refresh()}}label:{Image(systemName:"arrow.clockwise")}}}}
+ }.navigationTitle("Чат класса").task{while !Task.isCancelled{await m.refreshChat();try? await Task.sleep(for:.seconds(12))}}.toolbar{Button{Task{await m.refreshChat()}}label:{Image(systemName:"arrow.clockwise")}}}}
 }
 struct MoreNativeView:View{
  @Environment(AppModel.self) private var m
@@ -101,7 +101,7 @@ struct MoreNativeView:View{
    }
    if let message=m.classAccessMessage{Text(message).font(.footnote).foregroundStyle(.secondary)}
   }
-  Section("Участники"){ForEach(m.members){x in HStack{Text(x.user_id.uuidString.prefix(8));Spacer();Text(x.member_role).foregroundStyle(.secondary)}}}
+  Section("Участники"){ForEach(m.members){x in HStack{Text(m.memberNames[x.user_id] ?? "Участник");Spacer();Text(x.member_role).foregroundStyle(.secondary)}}}
   Section("Уведомления"){ForEach(m.notifications){n in Button{if n.read_at == nil{Task{await m.markRead(n)}}}label:{VStack(alignment:.leading){Text(n.title).font(.headline);Text(n.body).font(.subheadline).foregroundStyle(.secondary);Text(n.created_at).font(.caption2).foregroundStyle(.tertiary)}}.buttonStyle(.plain)}}
   if m.isPlatformCreator {
    Section("Центр безопасности"){
