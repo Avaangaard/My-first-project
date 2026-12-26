@@ -110,6 +110,10 @@ final class SupabaseService{
  func members(groupID:Int64)async throws->[ClassMember]{
   try await db().from("class_members").select("user_id,group_id,member_role,joined_at").eq("group_id",value:groupID).order("joined_at",ascending:true).execute().value
  }
+ func profiles(userIDs:[UUID])async throws->[ClassmateProfile]{
+  guard !userIDs.isEmpty else{return []}
+  return try await db().from("user_profiles").select("user_id,display_name").in("user_id",values:userIDs.map(\.uuidString)).execute().value
+ }
  func notifications(userID:UUID)async throws->[ClassNotification]{
   try await db().from("class_notifications").select().eq("user_id",value:userID.uuidString).order("created_at",ascending:false).limit(80).execute().value
  }
