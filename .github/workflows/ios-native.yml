@@ -6,8 +6,6 @@ concurrency:
 
 on:
   workflow_dispatch:
-  push:
-    branches: [school-hub-native-ios]
   pull_request:
     branches: [main]
     paths:
