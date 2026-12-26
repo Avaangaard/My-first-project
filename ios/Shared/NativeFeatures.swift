@@ -18,3 +18,15 @@ struct ClassNotification: Decodable, Identifiable { let id:FlexibleDatabaseID; l
 struct CalendarEventInsert: Encodable { let event_date:String; let title:String; let start_time:String?; let note:String? }
 struct HomeworkCompletionInsert: Encodable { let homework_id:Int64; let user_id:UUID }
 struct ChatMessageInsert: Encodable { let group_id:Int64; let sender_id:UUID; let body:String; let reply_to_id:Int64? }
+
+struct SecurityEvent: Decodable, Identifiable {
+ let id:Int64
+ let subject_user_id:UUID?
+ let event_type:String
+ let severity:String
+ let created_at:String
+ let subject_name:String?
+ let email:String?
+ let blocked_until:String?
+ let is_blocked:Bool?
+}
