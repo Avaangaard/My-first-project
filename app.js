@@ -70,7 +70,8 @@ function saveStore(key,value){try{localStorage.setItem(key,JSON.stringify(value)
 function scopedKey(key){return currentUser?key+"_"+currentUser.id:key;}
 function cacheScope(){return currentUser?"user_"+currentUser.id:"class_10A_guest";}
 function mergeCacheRows(existing,incoming,keyFn){const map=new Map((existing||[]).map(x=>[keyFn(x),x]));(incoming||[]).forEach(x=>map.set(keyFn(x),x));return [...map.values()];}
-function updateOfflineUi(){const online=navigator.onLine;const state=document.querySelector("#cloudState");if(state&&!online)state.textContent="Офлайн · сохранённые данные";const addEvent=document.querySelector("#addEventOpen");if(addEvent){addEvent.disabled=!online;addEvent.title=online?"Добавить событие":"Добавление доступно при подключении к интернету";}const addLesson=document.querySelector("#addLessonOpen");if(addLesson){addLesson.disabled=!online;addLesson.title=online?"Добавить урок":"Редактирование доступно при подключении к интернету";}const eventSubmit=document.querySelector("#eventForm button[type=submit]");if(eventSubmit)eventSubmit.disabled=!online;const lessonSubmit=document.querySelector("#lessonForm button[type=submit]");if(lessonSubmit)lessonSubmit.disabled=!online;}
+function updateOfflineUi(){const online=navigator.onLine;const banner=document.querySelector("#networkStatusBanner");if(banner)banner.hidden=online;const state=document.querySelector("#cloudState");if(state&&!online)state.textContent="Офлайн · сохранённые данные";const addEvent=document.querySelector("#addEventOpen");if(addEvent){addEvent.disabled=!online;addEvent.title=online?"Добавить событие":"Добавление доступно при подключении к интернету";}const addLesson=document.querySelector("#addLessonOpen");if(addLesson){addLesson.disabled=!online;addLesson.title=online?"Добавить урок":"Редактирование доступно при подключении к интернету";}const eventSubmit=document.querySelector("#eventForm button[type=submit]");if(eventSubmit)eventSubmit.disabled=!online;const lessonSubmit=document.querySelector("#lessonForm button[type=submit]");if(lessonSubmit)lessonSubmit.disabled=!online;}
+window.addEventListener("online",updateOfflineUi);window.addEventListener("offline",updateOfflineUi);updateOfflineUi();
 
 function applyAppearance(settings={}){
  const s={accent:settings.accent||"violet",textSize:settings.textSize||"normal",compact:!!settings.compact,corners:settings.corners||"round",background:settings.background||"glow",navStyle:settings.navStyle||"pill",showClock:settings.showClock!==false,showNextLesson:settings.showNextLesson!==false,reduceMotion:!!settings.reduceMotion};
@@ -139,7 +140,7 @@ function setExtraTabsExpanded(expanded){extraTabsPanel.hidden=!expanded;extraTab
 extraTabsToggle.addEventListener("click",()=>setExtraTabsExpanded(extraTabsPanel.hidden));
 setExtraTabsExpanded(localStorage.getItem(scopedKey("extraTabsExpanded"))==="1");
 function registerExtraTab(button){const nav=document.querySelector("#extraTabsNav");nav.append(button);extraTabsEmpty.hidden=nav.children.length>0;}
-let activeClassGroupId=null, classChatChannel=null, chatReplyTarget=null;
+let activeClassGroupId=null, classChatChannel=null, chatReplyTarget=null, userNotificationsChannel=null;
 const extraTabDefs=[
  ["homework","✎","Домашние задания"],["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"],["holidays","☼","Праздники и каникулы"],
  ["history","↺","История"],["management","⚙","Управление"],["profile","◉","Мой профиль"],["interfaceSettings","☷","Настройки интерфейса"],["optimization","⌁","Оптимизация"],["school2","✦","School Hub 2.0"]
@@ -163,6 +164,7 @@ function setupExtraTabs(){
  document.querySelector("#controlCenterClose")?.addEventListener("click",()=>activateTab("calendar"));
  document.querySelector("#controlCenterRefresh")?.addEventListener("click",()=>loadPlatformRoles());
  document.querySelector("#refreshPlatformActivity")?.addEventListener("click",loadPlatformActivity);
+ document.querySelector("#refreshSecurityEvents")?.addEventListener("click",loadSecurityEvents);
  document.querySelector("#platformAnnouncementForm")?.addEventListener("submit",sendPlatformAnnouncement);
  document.querySelector("#installAppOpen")?.addEventListener("click",()=>document.querySelector("#installHelp").hidden=false);
  document.querySelector("#installHelpClose")?.addEventListener("click",()=>document.querySelector("#installHelp").hidden=true);
@@ -192,6 +194,35 @@ async function loadControlCenter(users){
  [[ "Пользователи",rows.length ],["Активные",active],["Отключённые",blocked],["Классы",classCount],["Участия в классах",memberCount]].forEach(([label,value])=>{const card=document.createElement("article");card.className="platform-stat-card";const strong=document.createElement("strong");strong.textContent=String(value);const small=document.createElement("span");small.textContent=label;card.append(strong,small);host.append(card);});
  const audience=document.querySelector("#announcementAudience");if(audience){const current=audience.value;audience.innerHTML='<option value="all">Всем пользователям</option>';(groups||[]).forEach(g=>{const o=document.createElement("option");o.value=String(g.id);o.textContent="Класс "+g.class_name;audience.append(o);});audience.value=[...audience.options].some(o=>o.value===current)?current:"all";}
  await loadPlatformActivity();
+ await loadSecurityEvents();
+}
+async function loadSecurityEvents(){
+ const host=document.querySelector("#securityEventsList");if(!host||currentUser?.id!=="74aceade-0c98-428a-a4b3-aeadc0dcd7d5")return;
+ host.textContent="Проверяю сигналы безопасности…";
+ const {data,error}=await db.rpc("admin_list_security_events",{p_limit:80});
+ if(error){host.textContent="Не удалось загрузить события безопасности: "+error.message;return;}
+ host.innerHTML="";
+ if(!data?.length){host.innerHTML='<div class="empty">Подозрительных действий пока не обнаружено.</div>';return;}
+ const labels={invalid_invite_code:"Неверный код приглашения",second_class_join_attempt:"Попытка вступить во второй класс",multiple_class_join_requests:"Заявки в несколько классов",class_creation_limit_attempt:"Повторная заявка на создание класса",automatic_temporary_suspension:"Автоматическое временное ограничение",temporary_suspension:"Временное ограничение",temporary_suspension_lifted:"Ограничение снято",permanent_access_block:"Постоянное ограничение доступа",class_join_requested:"Заявка на вступление",class_creation_requested:"Заявка на создание класса",class_join_approved:"Вступление одобрено",class_created_for_user:"Класс создан для пользователя",join_approval_blocked_single_class_rule:"Заявка отклонена: пользователь уже состоит в классе"};
+ data.forEach(item=>{
+  const card=document.createElement("article");card.className="history-item";
+  const head=document.createElement("div");head.className="history-head";
+  const title=document.createElement("strong");title.textContent=labels[item.event_type]||item.event_type;
+  const time=document.createElement("time");time.textContent=new Date(item.created_at).toLocaleString("ru-RU");head.append(title,time);
+  const detail=document.createElement("p");detail.textContent=[item.subject_name,item.email,item.severity==="critical"?"Критично":item.severity==="high"?"Высокий риск":item.severity==="warning"?"Предупреждение":"Событие",item.details?.requested_class_name||item.details?.reason||null,item.details?.attempts_15m?("Попыток: "+item.details.attempts_15m):null,item.blocked_until?("Ограничен до "+new Date(item.blocked_until).toLocaleString("ru-RU")):null].filter(Boolean).join(" · ");
+  card.append(head,detail);
+  if(item.subject_user_id&&item.subject_user_id!=="74aceade-0c98-428a-a4b3-aeadc0dcd7d5"){
+   const actions=document.createElement("div");actions.className="request-actions";
+   if(item.is_blocked&&item.blocked_until){
+    const lift=document.createElement("button");lift.className="ghost";lift.type="button";lift.textContent="Снять временное ограничение";
+    lift.onclick=async()=>{lift.disabled=true;const result=await db.rpc("admin_lift_user_suspension",{p_user_id:item.subject_user_id});if(result.error){lift.disabled=false;alert(result.error.message);}else await loadPlatformRoles();};actions.append(lift);
+   }else if(!item.is_blocked){
+    [[15,"15 минут"],[60,"1 час"],[1440,"24 часа"]].forEach(([minutes,label])=>{const b=document.createElement("button");b.className="ghost";b.type="button";b.textContent="Ограничить: "+label;b.onclick=async()=>{if(!confirm("Временно ограничить доступ пользователя "+(item.email||item.subject_name)+" на "+label+"?"))return;b.disabled=true;const result=await db.rpc("admin_suspend_user",{p_user_id:item.subject_user_id,p_minutes:minutes,p_reason:"Решение владельца по сигналу безопасности"});if(result.error){b.disabled=false;alert(result.error.message);}else await loadPlatformRoles();};actions.append(b);});
+   }
+   card.append(actions);
+  }
+  host.append(card);
+ });
 }
 async function loadPlatformActivity(){
  const host=document.querySelector("#platformActivityList");if(!host)return;
@@ -365,6 +396,19 @@ document.querySelector("#chatForm")?.addEventListener("submit",async e=>{
  setExtraStatus("chatStatus","Сообщение отправлено.");
  await loadClassChat();
 });
+function subscribeUserNotifications(user){
+ if(userNotificationsChannel){db.removeChannel(userNotificationsChannel);userNotificationsChannel=null;}
+ if(!user)return;
+ userNotificationsChannel=db.channel("user-notifications-"+user.id)
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"class_notifications",filter:"user_id=eq."+user.id},payload=>{
+   const item=payload.new||{};
+   if(item.notification_type==="security_alert"){
+    const toast=document.querySelector("#classNotificationToast");
+    if(toast){toast.textContent="Сигнал безопасности: "+(item.body||item.title);toast.hidden=false;clearTimeout(subscribeUserNotifications.timer);subscribeUserNotifications.timer=setTimeout(()=>toast.hidden=true,12000);}
+   }
+   if(document.querySelector("#notificationsView")&&!document.querySelector("#notificationsView").hidden)loadClassNotifications();
+  }).subscribe();
+}
 async function loadClassNotifications(){
  const host=document.querySelector("#classNotificationsList");if(!host)return;if(!currentUser){host.innerHTML='<div class="empty">Войди в аккаунт, чтобы видеть уведомления.</div>';return;}
  const {data,error}=await db.from("class_notifications").select("id,title,body,notification_type,created_at,read_at").eq("user_id",currentUser.id).order("created_at",{ascending:false}).limit(80);
@@ -709,7 +753,7 @@ function renderPlatformAccessUsers(users){
    const name=document.createElement("strong");name.textContent=u.display_name||"Пользователь";
    const email=document.createElement("small");email.textContent=u.email||"Без электронной почты";
    const details=document.createElement("small");details.textContent=[u.class_name?"Профиль: "+u.class_name:"Класс в профиле не указан",u.class_membership?"Состоит в классе "+u.class_membership:"Не состоит ни в одном классе",roleNames[u.role]||"Участник",u.email_confirmed?"Почта подтверждена":"Почта не подтверждена"].join(" · ");
-   const status=document.createElement("span");status.className="platform-user-status"+(u.is_blocked?" blocked":"");status.textContent=u.is_blocked?"Доступ отключён":"Доступ активен";
+   const status=document.createElement("span");status.className="platform-user-status"+(u.is_blocked?" blocked":"");status.textContent=u.is_blocked?(u.blocked_until?"Временно ограничен до "+new Date(u.blocked_until).toLocaleString("ru-RU"):"Доступ отключён"):"Доступ активен";
    main.append(name,email,details,status);row.append(main);
    const created=document.createElement("small");created.className="platform-user-date";created.textContent="Регистрация: "+(u.created_at?new Date(u.created_at).toLocaleDateString("ru-RU"):"—");row.append(created);
    if(creator&&u.role!=="creator"&&u.user_id!==currentUser.id){
@@ -724,6 +768,15 @@ function renderPlatformAccessUsers(users){
      await loadPlatformRoles();
     };
     row.append(action);
+    if(u.is_blocked&&u.blocked_until){
+     const lift=document.createElement("button");lift.type="button";lift.className="ghost platform-user-action";lift.textContent="Снять временное ограничение";
+     lift.onclick=async()=>{lift.disabled=true;const {error}=await db.rpc("admin_lift_user_suspension",{p_user_id:u.user_id});if(error){lift.disabled=false;if(msg)msg.textContent=error.message;}else{if(msg)msg.textContent="Временное ограничение снято.";await loadPlatformRoles();}};
+     row.append(lift);
+    }else if(!u.is_blocked){
+     const suspend=document.createElement("button");suspend.type="button";suspend.className="ghost platform-user-action";suspend.textContent="Ограничить на 1 час";
+     suspend.onclick=async()=>{if(!confirm("Временно ограничить доступ "+(u.email||u.display_name)+" на 1 час?"))return;suspend.disabled=true;const {error}=await db.rpc("admin_suspend_user",{p_user_id:u.user_id,p_minutes:60,p_reason:"Временное ограничение владельцем платформы"});if(error){suspend.disabled=false;if(msg)msg.textContent=error.message;}else{if(msg)msg.textContent="Доступ временно ограничен на 1 час.";await loadPlatformRoles();}};
+     row.append(suspend);
+    }
    }
    host.append(row);
   });
@@ -802,7 +855,7 @@ async function loadAdminClasses(){
   card.append(del);host.append(card);
  });
 }
-document.querySelector("#requestClassCreationForm").onsubmit=async e=>{e.preventDefault();const name=document.querySelector("#requestClassCreationName").value.trim();const msg=document.querySelector("#requestClassCreationMessage");if(!navigator.onLine){msg.textContent="Для отправки заявки нужен интернет.";return;}msg.textContent="Отправляю заявку…";const {error}=await db.rpc("request_class_creation",{p_class_name:name});if(error){msg.textContent="Не удалось отправить заявку: "+error.message;return;}document.querySelector("#requestClassCreationName").value="";msg.textContent="Заявка отправлена главному администратору. Класс появится после одобрения.";};
+document.querySelector("#requestClassCreationForm").onsubmit=async e=>{e.preventDefault();const name=document.querySelector("#requestClassCreationName").value.trim();const msg=document.querySelector("#requestClassCreationMessage");if(!navigator.onLine){msg.textContent="Для отправки заявки нужен интернет.";return;}msg.textContent="Отправляю заявку…";const {error}=await db.rpc("request_class_creation",{p_class_name:name});if(error){msg.textContent="Не удалось отправить заявку: "+error.message;return;}document.querySelector("#requestClassCreationName").value="";const messages={pending:"Заявка отправлена владельцу платформы. После одобрения ты станешь обычным участником без прав управления.",already_has_class:"У тебя уже есть класс. Создать второй нельзя.",pending_join:"У тебя уже есть заявка на вступление в класс. Дождись решения."};msg.textContent=messages[data]||"Заявка отправлена владельцу платформы.";};
 
 document.querySelector("#adminCreateClassForm").onsubmit=async e=>{
  e.preventDefault();
@@ -883,12 +936,12 @@ document.querySelector("#joinClassForm").onsubmit=async e=>{
  msg.textContent="Отправляю заявку…";
  const {data,error}=await db.rpc("request_to_join_class",{p_code:code});
  if(error){msg.textContent=error.message;return;}
- msg.textContent=data==="already_member"?"Ты уже состоишь в этой группе.":"Заявка отправлена. Дождись решения владельца.";
+ const messages={already_member:"Ты уже состоишь в этом классе.",already_in_class:"У тебя уже есть класс. Один аккаунт может состоять только в одном классе.",pending:"Заявка уже отправлена. Дождись решения владельца.",pending_other_class:"У тебя уже есть незавершённая заявка в другой класс.",pending_creation:"Сначала дождись решения по заявке на создание класса.",invalid_code:"Код приглашения не найден. Проверь его и попробуй снова.",temporarily_suspended:"Слишком много неверных кодов. Доступ временно ограничен на 15 минут."};msg.textContent=messages[data]||"Заявка отправлена. Дождись решения владельца.";
  document.querySelector("#joinClassForm").reset();
 };
 
 async function ensurePersonalSchedule(profile){if(!currentUser||profile?.schedule_mode!=="personal"||profile.class_name?.trim()!=="10А"||profile.schedule_template_copied_at)return profile;const existing=await db.from("user_schedule_entries").select("id").limit(1);if(existing.error)throw existing.error;if(existing.data?.length){const marked=await db.from("user_profiles").update({schedule_template_copied_at:new Date().toISOString()}).eq("user_id",currentUser.id).select().single();if(marked.error)throw marked.error;return marked.data;}const source=await db.from("schedule_entries").select("lesson_date,lesson_number,subject,room,start_time,end_time,status,note").eq("class_name","10А").order("lesson_date").order("lesson_number");if(source.error)throw source.error;if(!source.data?.length)throw new Error("Общий шаблон расписания 10А пока пуст.");const copied=await db.from("user_schedule_entries").insert(source.data);if(copied.error)throw copied.error;const marked=await db.from("user_profiles").update({schedule_template_copied_at:new Date().toISOString()}).eq("user_id",currentUser.id).select().single();if(marked.error)throw marked.error;return marked.data;}
-async function enterApp(user,profile){currentUser=user;applyTheme(readStore(scopedKey("calendarTheme"),"dark"));applyAppearance(readAppearance());if(user&&profile)saveStore("profileCache_"+user.id,profile);try{profile=await ensurePersonalSchedule(profile);}catch(error){console.error(error);document.querySelector("#setupMessage").textContent="Не удалось подготовить личную копию расписания: "+error.message;}userProfile=profile;localEvents=readStore(scopedKey("schoolCalendarEvents"),[]);notes=readStore(scopedKey("schoolCalendarNotes"),[]);document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#appShell").hidden=false;document.querySelector("#accountLabel").textContent=user?(profile.display_name||user.email)+" · "+(profile.class_name==="10А"?"10А · личная версия":profile.class_name):"Гостевой режим · 10А";document.querySelector("#profileOpen").textContent="⚙ "+(user?(profile.display_name||"Профиль"):"Гость");const personal=!!user&&profile?.schedule_mode==="personal";document.querySelector("h1 span").textContent=personal?profile.class_name:"10А";document.title="Календарь · "+(personal?profile.class_name:"10А");document.querySelector("#addLessonOpen").hidden=!personal;document.querySelector(".bell-panel").hidden=false;document.querySelector("#lessonForm").hidden=true;renderDays();updateOfflineUi();await loadSchedule();await loadCloudEvents();renderNotes();await loadClassAccess();setupExtraTabs();activateTab(readStore(scopedKey("calendarStartTab"),"home"));}
+async function enterApp(user,profile){currentUser=user;subscribeUserNotifications(user);applyTheme(readStore(scopedKey("calendarTheme"),"dark"));applyAppearance(readAppearance());if(user&&profile)saveStore("profileCache_"+user.id,profile);try{profile=await ensurePersonalSchedule(profile);}catch(error){console.error(error);document.querySelector("#setupMessage").textContent="Не удалось подготовить личную копию расписания: "+error.message;}userProfile=profile;localEvents=readStore(scopedKey("schoolCalendarEvents"),[]);notes=readStore(scopedKey("schoolCalendarNotes"),[]);document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=true;document.querySelector("#appShell").hidden=false;document.querySelector("#accountLabel").textContent=user?(profile.display_name||user.email)+" · "+(profile.class_name==="10А"?"10А · личная версия":profile.class_name):"Гостевой режим · 10А";document.querySelector("#profileOpen").textContent="⚙ "+(user?(profile.display_name||"Профиль"):"Гость");const personal=!!user&&profile?.schedule_mode==="personal";document.querySelector("h1 span").textContent=personal?profile.class_name:"10А";document.title="Календарь · "+(personal?profile.class_name:"10А");document.querySelector("#addLessonOpen").hidden=!personal;document.querySelector(".bell-panel").hidden=false;document.querySelector("#lessonForm").hidden=true;renderDays();updateOfflineUi();await loadSchedule();await loadCloudEvents();renderNotes();await loadClassAccess();setupExtraTabs();activateTab(readStore(scopedKey("calendarStartTab"),"home"));}
 function showSetup(user){currentUser=user;document.querySelector("#authGate").hidden=true;document.querySelector("#setupGate").hidden=false;document.querySelector("#appShell").hidden=true;document.querySelector("#profileName").value=user.user_metadata?.display_name||"";}
 async function authAction(mode){const email=document.querySelector("#authEmail").value.trim(),password=document.querySelector("#authPassword").value,msg=document.querySelector("#authMessage");if(!email||password.length<8){msg.textContent="Укажи почту и пароль не короче 8 символов.";return;}msg.textContent="Подождите…";const r=mode==="signup"?await db.auth.signUp({email,password,options:{emailRedirectTo:"https://avaangaard.github.io/My-first-project/"}}):await db.auth.signInWithPassword({email,password});if(r.error){msg.textContent=r.error.message;return;}if(mode==="signup"&&!r.data.session){msg.textContent="Проверь почту и подтверди регистрацию, затем войди.";return;}const u=r.data.user;if(!u){msg.textContent="Не удалось получить аккаунт.";return;}const allowed=await checkMyAppAccess();if(allowed===false){await db.auth.signOut();msg.textContent="Доступ к приложению отключён создателем. Обратись к владельцу приложения.";return;}if(allowed===null){msg.textContent="Не удалось проверить доступ. Попробуй ещё раз.";return;}try{const p=await getProfile(u);if(p)await enterApp(u,p);else showSetup(u);}catch(e){msg.textContent=e.message;}}
 document.querySelector("#signInBtn").onclick=()=>authAction("signin");document.querySelector("#signUpBtn").onclick=()=>authAction("signup");

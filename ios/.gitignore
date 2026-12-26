@@ -1,0 +1,10 @@
+# Xcode generated files
+*.xcuserstate
+xcuserdata/
+DerivedData/
+.build/
+*.ipa
+*.dSYM.zip
+
+# Local signing and machine-specific settings
+Config/LocalSecrets.xcconfig

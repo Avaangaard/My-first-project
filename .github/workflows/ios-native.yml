@@ -1,0 +1,68 @@
+name: School Hub iOS and Web checks
+
+concurrency:
+  group: school-hub-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-native.yml"
+      - "app.js"
+      - "index.html"
+      - "styles.css"
+      - "school-hub-2.js"
+      - "tests/**"
+
+jobs:
+  web-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: JavaScript syntax
+        run: |
+          node --check app.js
+          node --check interface-settings.js
+          node --check optimization.js
+          node --check homework.js
+          node --check school-hub-2.js
+          node --check sw.js
+      - name: Existing web regression tests
+        run: node --test tests/*.test.mjs
+
+  ios-build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Generate Xcode project
+        working-directory: ios
+        run: xcodegen generate
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -project ios/SchoolHub.xcodeproj -scheme SchoolHub
+      - name: Build native app and WidgetKit extension
+        run: |
+          xcodebuild \
+            -project ios/SchoolHub.xcodeproj \
+            -scheme SchoolHub \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Run native iOS unit tests
+        run: |
+          xcodebuild \
+            -project ios/SchoolHub.xcodeproj \
+            -scheme SchoolHub \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            CODE_SIGNING_ALLOWED=NO \
+            test

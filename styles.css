@@ -330,3 +330,6 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{sc
  .chat-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}
  .chat-form textarea{width:100%;min-width:0}
 }
+
+.network-status-banner{position:sticky;top:0;z-index:1000;margin:0 auto;padding:10px 16px;text-align:center;background:#7a4b13;color:#fff4df;border-bottom:1px solid #d49a48;font-size:12px;font-weight:650;box-shadow:0 6px 20px #0003}
+.network-status-banner[hidden]{display:none!important}
