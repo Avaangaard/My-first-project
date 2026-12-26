@@ -33,19 +33,32 @@ On a Mac with Xcode installed:
 
 The publishable key is intended for client use; all authorization must remain enforced by Supabase RLS. The app must never contain a service-role secret.
 
-## Current implementation scope
+## Current native implementation
 
-This first native foundation includes:
-- Existing Supabase project configuration using the public publishable key.
-- Email/password sign-in and sign-up.
-- Profile-based choice between personal schedule and shared class schedule.
-- Weekly lesson loading from user_schedule_entries or schedule_entries.
-- A shared, minimal widget snapshot.
-- Small, medium, and large schedule widget layouts.
-- A Live Activity presentation scaffold.
-- A clear separation between the native client and root web files.
+The SwiftUI client now includes:
+- Email/password authentication and persistent Supabase session restoration.
+- Weekly shared or personal schedule, current/next lesson presentation, and refresh.
+- Home Screen schedule widgets and a Live Activity for the current lesson.
+- Private personal calendar events with month-wide loading and CRUD.
+- Private personal notes with CRUD.
+- Class homework list and per-user completion state.
+- Class chat with profile display names and automatic refresh while the chat screen is open.
+- Class membership requests by invitation code and one-time class-creation requests.
+- Platform-admin tools for class lists, invitation rotation, join approvals, class-creation approvals, and (creator-only) role assignment and member removal.
+- Creator-only security-event review and temporary suspension controls.
+- Light/dark appearance preference and account sign-out.
 
-The current data adapter starts with the schedule and profile tables. Other web modules (calendar, notes, homework, chat, class management, owner tools, and notifications) must be ported in subsequent feature-specific steps after their exact schemas and RPC contracts are mapped.
+The native client uses the existing database authorization rules and server-side RPC checks. It does not grant class owners or platform privileges locally.
+
+### Remaining release work
+
+This is a feature-complete core client, not yet a signed App Store release. The following still require additional implementation or validation:
+- APNs push delivery and notification permission flows; in-app notifications are available.
+- Native chat currently refreshes periodically rather than using a realtime subscription. Web chat already has realtime updates.
+- Native chat attachments, voice messages, reactions, replies, and class polls are not yet ported.
+- Schedule OCR and direct editing of personal schedule rows are not yet ported.
+- A successful macOS/Xcode build, simulator run, physical-device check, Apple team signing, and App Group entitlement verification are release gates.
+- TestFlight/App Store distribution requires the owner's Apple Developer account and signing credentials.
 
 ## Data and privacy rules
 
