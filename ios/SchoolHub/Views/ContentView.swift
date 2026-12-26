@@ -41,10 +41,62 @@ struct SchoolHubTabs:View{
 }
 struct ScheduleNativeView:View{
  @Environment(AppModel.self) private var m
+ @State private var weekAnchor=Date()
+ private var weekStart:Date{
+  let calendar=Calendar.current
+  let day=calendar.startOfDay(for:weekAnchor)
+  let weekday=calendar.component(.weekday,from:day)
+  return calendar.date(byAdding:.day,value:-((weekday+5)%7),to:day) ?? day
+ }
+ private var weekEnd:Date{Calendar.current.date(byAdding:.day,value:6,to:weekStart) ?? weekStart}
+ private var weekLabel:String{
+  let formatter=DateFormatter()
+  formatter.locale=Locale(identifier:"ru_RU")
+  formatter.dateFormat="d MMM"
+  return "\(formatter.string(from:weekStart)) — \(formatter.string(from:weekEnd))"
+ }
  var body:some View{NavigationStack{List{
-  if let n=m.nextLesson{Section(n.isCurrent ? "Сейчас идёт":"Следующий урок"){VStack(alignment:.leading,spacing:7){Text(n.lesson.subject).font(.title2.bold());Label("Кабинет: \(n.lesson.room ?? "—")",systemImage:"door.left.hand.open");Text(n.isCurrent ? "До звонка":"До начала").font(.caption).foregroundStyle(.secondary);Text(n.isCurrent ? n.lesson.endsAt.formatted(date:.omitted,time:.shortened):n.lesson.startsAt.formatted(date:.omitted,time:.shortened)).font(.title3.monospacedDigit().bold())}}}
-  Section("Расписание недели"){ForEach(m.lessons){l in HStack{VStack(alignment:.leading){Text(l.subject).font(.headline);Text("\(l.lesson_date) · кабинет \(l.room ?? "—")").font(.caption).foregroundStyle(.secondary)};Spacer();Text("\(l.start_time.prefix(5))–\(l.end_time.prefix(5))").font(.caption.monospacedDigit())}}}
- }.navigationTitle("Расписание").toolbar{Button{Task{await m.refresh()}}label:{Image(systemName:"arrow.clockwise")}}.refreshable{await m.refresh()}}}
+  Section{
+   HStack{
+    Button{weekAnchor=Calendar.current.date(byAdding:.day,value:-7,to:weekAnchor) ?? weekAnchor}label:{Image(systemName:"chevron.left").frame(minWidth:36,minHeight:36)}
+    Spacer()
+    VStack(spacing:3){Text(weekLabel).font(.headline);Text(Calendar.current.isDate(weekAnchor,equalTo:.now,toGranularity:.weekOfYear) ? "Текущая неделя":"Выбранная неделя").font(.caption).foregroundStyle(.secondary)}
+    Spacer()
+    Button{weekAnchor=Calendar.current.date(byAdding:.day,value:7,to:weekAnchor) ?? weekAnchor}label:{Image(systemName:"chevron.right").frame(minWidth:36,minHeight:36)}
+   }
+   Button("К текущей неделе"){weekAnchor=Date()}
+    .font(.caption)
+    .disabled(Calendar.current.isDate(weekAnchor,equalTo:.now,toGranularity:.weekOfYear))
+  }
+  if Calendar.current.isDate(weekAnchor,equalTo:.now,toGranularity:.weekOfYear),let n=m.nextLesson{
+   Section(n.isCurrent ? "Сейчас идёт":"Следующий урок"){
+    VStack(alignment:.leading,spacing:7){
+     Text(n.lesson.subject).font(.title2.bold())
+     Label("Кабинет: \(n.lesson.room ?? "—")",systemImage:"door.left.hand.open")
+     Text(n.isCurrent ? "Заканчивается":"Начинается").font(.caption).foregroundStyle(.secondary)
+     Text(n.isCurrent ? n.lesson.endsAt.formatted(date:.omitted,time:.shortened):n.lesson.startsAt.formatted(date:.omitted,time:.shortened)).font(.title3.monospacedDigit().bold())
+    }
+   }
+  }
+  Section("Расписание недели"){
+   if m.lessons.isEmpty{ContentUnavailableView("На этой неделе уроков нет",systemImage:"calendar.badge.clock",description:Text("Попробуй другую неделю или обнови расписание."))}
+   ForEach(m.lessons){l in
+    HStack{
+     VStack(alignment:.leading,spacing:4){
+      Text(l.subject).font(.headline)
+      Text("\(l.lesson_date) · кабинет \(l.room ?? "—")").font(.caption).foregroundStyle(.secondary)
+     }
+     Spacer()
+     Text("\(l.start_time.prefix(5))–\(l.end_time.prefix(5))").font(.caption.monospacedDigit())
+    }
+   }
+  }
+ }.navigationTitle("Расписание")
+  .toolbar{Button{Task{await m.loadSchedule(around:weekAnchor)}}label:{Image(systemName:"arrow.clockwise")}}
+  .task{await m.loadSchedule(around:weekAnchor)}
+  .onChange(of:weekAnchor){_,newDate in Task{await m.loadSchedule(around:newDate)}}
+  .refreshable{await m.loadSchedule(around:weekAnchor)}
+ }}
 }
 struct CalendarNativeView:View{
  @Environment(AppModel.self) private var m
@@ -63,11 +115,58 @@ struct CalendarNativeView:View{
 }
 struct NotesNativeView:View{
  @Environment(AppModel.self) private var m
- @State private var title="";@State private var bodyText=""
+ @State private var title=""
+ @State private var bodyText=""
+ @State private var editingNote:PersonalSchoolNote?
  var body:some View{NavigationStack{List{
-  Section("Новая заметка"){TextField("Заголовок",text:$title);TextField("Текст",text:$bodyText,axis:.vertical).lineLimit(3...7);Button("Сохранить"){let t=title.trimmingCharacters(in:.whitespacesAndNewlines),b=bodyText.trimmingCharacters(in:.whitespacesAndNewlines);Task{await m.saveNote(title:t,body:b);title="";bodyText=""}}.disabled(title.isEmpty || bodyText.isEmpty)}
-  Section("Мои заметки"){ForEach(m.notes){n in VStack(alignment:.leading){Text(n.title).font(.headline);Text(n.body);Text(n.updated_at).font(.caption2).foregroundStyle(.secondary)}.swipeActions{Button("Удалить",role:.destructive){Task{await m.deleteNote(n)}}}}}
- }.navigationTitle("Заметки")}}
+  Section("Новая заметка"){
+   TextField("Заголовок",text:$title)
+   TextField("Текст",text:$bodyText,axis:.vertical).lineLimit(3...7)
+   Button("Сохранить"){
+    let t=title.trimmingCharacters(in:.whitespacesAndNewlines)
+    let b=bodyText.trimmingCharacters(in:.whitespacesAndNewlines)
+    Task{await m.saveNote(title:t,body:b);title="";bodyText=""}
+   }.disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || bodyText.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+  }
+  Section("Мои заметки"){
+   if m.notes.isEmpty{Text("Заметок пока нет.").foregroundStyle(.secondary)}
+   ForEach(m.notes){n in
+    VStack(alignment:.leading,spacing:7){
+     Text(n.title).font(.headline)
+     Text(n.body).textSelection(.enabled)
+     Text(n.updated_at).font(.caption2).foregroundStyle(.secondary)
+     Button("Изменить"){
+      title=n.title
+      bodyText=n.body
+      editingNote=n
+     }.font(.caption)
+    }.swipeActions{
+     Button("Удалить",role:.destructive){Task{await m.deleteNote(n)}}
+     Button("Изменить"){title=n.title;bodyText=n.body;editingNote=n}.tint(.indigo)
+    }
+   }
+  }
+ }.navigationTitle("Заметки")
+  .sheet(item:$editingNote){note in
+   NavigationStack{
+    Form{
+     TextField("Заголовок",text:$title)
+     TextField("Текст",text:$bodyText,axis:.vertical).lineLimit(5...12)
+    }
+    .navigationTitle("Изменить заметку")
+    .toolbar{
+     ToolbarItem(placement:.cancellationAction){Button("Отмена"){editingNote=nil}}
+     ToolbarItem(placement:.confirmationAction){
+      Button("Сохранить"){
+       let t=title.trimmingCharacters(in:.whitespacesAndNewlines)
+       let b=bodyText.trimmingCharacters(in:.whitespacesAndNewlines)
+       Task{await m.updateNote(note,title:t,body:b);editingNote=nil}
+      }.disabled(title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || bodyText.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+     }
+    }
+   }
+  }
+ }}
 }
 struct HomeworkNativeView:View{
  @Environment(AppModel.self) private var m
