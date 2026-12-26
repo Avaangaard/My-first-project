@@ -65,8 +65,13 @@ import WidgetKit
   guard isPlatformAdmin else{return}
   do{
    adminClasses=try await service.adminClasses()
-   adminCreationRequests=try await service.adminCreationRequests()
-   if isPlatformCreator{platformUsers=try await service.platformUsers()}
+   if isPlatformCreator{
+    adminCreationRequests=try await service.adminCreationRequests()
+    platformUsers=try await service.platformUsers()
+   }else{
+    adminCreationRequests=[]
+    platformUsers=[]
+   }
   }catch{errorMessage=error.localizedDescription}
  }
  func reviewJoin(_ id:Int64,approve:Bool)async{
@@ -74,6 +79,7 @@ import WidgetKit
   catch{errorMessage=error.localizedDescription}
  }
  func reviewCreation(_ id:Int64,approve:Bool)async{
+  guard isPlatformCreator else{return}
   do{let result=try await service.reviewCreationRequest(id:id,approve:approve);classAccessMessage=result=="approved" ? "Класс создан, пользователь добавлен как участник.":"Заявка обработана: \(result)";await loadAdminData()}
   catch{errorMessage=error.localizedDescription}
  }
