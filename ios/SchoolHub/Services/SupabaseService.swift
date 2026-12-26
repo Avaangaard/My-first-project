@@ -2,6 +2,11 @@ import Foundation
 import Supabase
 
 struct SchoolProfile: Decodable { let user_id:UUID; let display_name:String?; let class_name:String?; let schedule_mode:String? }
+private struct JoinClassRPC:Encodable{let p_code:String}
+private struct CreateClassRPC:Encodable{let p_class_name:String}
+private struct SecurityEventsRPC:Encodable{let p_limit:Int}
+private struct SuspendUserRPC:Encodable{let p_user_id:UUID;let p_minutes:Int;let p_reason:String}
+private struct LiftSuspensionRPC:Encodable{let p_user_id:UUID}
 struct SchoolLesson: Decodable, Identifiable {
  let id:String; let lesson_date:String; let lesson_number:Int; let subject:String; let start_time:String; let end_time:String; let room:String?; let status:String
  enum CodingKeys:String,CodingKey{case id,lesson_date,lesson_number,subject,start_time,end_time,room,status}
@@ -36,6 +41,21 @@ final class SupabaseService{
  func currentUserID()async throws->UUID?{do{return try await db().auth.session.user.id}catch{return nil}}
  func appAccessAllowed()async throws->Bool{try await db().rpc("check_my_app_access").execute().value}
  func isPlatformAdmin()async throws->Bool{try await db().rpc("is_app_admin").execute().value}
+ func joinClass(code:String)async throws->String{
+  try await db().rpc("request_to_join_class",params:JoinClassRPC(p_code:code)).execute().value
+ }
+ func requestClassCreation(name:String)async throws->String{
+  try await db().rpc("request_class_creation",params:CreateClassRPC(p_class_name:name)).execute().value
+ }
+ func securityEvents()async throws->[SecurityEvent]{
+  try await db().rpc("admin_list_security_events",params:SecurityEventsRPC(p_limit:80)).execute().value
+ }
+ func suspendUser(id:UUID,minutes:Int)async throws{
+  try await db().rpc("admin_suspend_user",params:SuspendUserRPC(p_user_id:id,p_minutes:minutes,p_reason:"Решение владельца по сигналу безопасности")).execute()
+ }
+ func liftSuspension(id:UUID)async throws{
+  try await db().rpc("admin_lift_user_suspension",params:LiftSuspensionRPC(p_user_id:id)).execute()
+ }
  func profile(for id:UUID)async throws->SchoolProfile?{
   let rows:[SchoolProfile]=try await db().from("user_profiles").select().eq("user_id",value:id.uuidString).limit(1).execute().value
   return rows.first
