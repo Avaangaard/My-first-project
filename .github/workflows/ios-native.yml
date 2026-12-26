@@ -1,5 +1,9 @@
 name: School Hub iOS and Web checks
 
+concurrency:
+  group: school-hub-checks-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [school-hub-native-ios]
@@ -34,14 +38,19 @@ jobs:
         run: node --test tests/*.test.mjs
 
   ios-build:
-    runs-on: macos-14
+    runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
         run: brew install xcodegen
+      - name: Show Xcode version
+        run: xcodebuild -version
       - name: Generate Xcode project
         working-directory: ios
         run: xcodegen generate
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -project ios/SchoolHub.xcodeproj -scheme SchoolHub
       - name: Build native app and WidgetKit extension
         run: |
           xcodebuild \
