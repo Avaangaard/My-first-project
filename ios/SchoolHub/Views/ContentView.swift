@@ -74,11 +74,48 @@ struct ChatNativeView:View{
 }
 struct MoreNativeView:View{
  @Environment(AppModel.self) private var m
+ @State private var joinCode=""
+ @State private var newClassName=""
  var body:some View{NavigationStack{List{
   Section("Оформление"){Picker("Тема",selection:Binding(get:{m.preferredColorScheme == .light ? "light":"dark"},set:{m.setAppearance($0)})){Text("Тёмная").tag("dark");Text("Светлая").tag("light")}.pickerStyle(.segmented)}
-  Section("Аккаунт"){LabeledContent("Имя",value:m.displayName.isEmpty ? "Не указано":m.displayName);LabeledContent("Класс",value:m.className);LabeledContent("Роль",value:m.memberRole);LabeledContent("Администратор",value:m.isPlatformAdmin ? "Да":"Нет")}
+  Section("Аккаунт"){LabeledContent("Имя",value:m.displayName.isEmpty ? "Не указано":m.displayName);LabeledContent("Класс",value:m.className);LabeledContent("Роль",value:m.memberRole);LabeledContent("Администратор платформы",value:m.isPlatformAdmin ? "Да":"Нет")}
+  Section("Мой класс"){
+   if m.groupID != nil { Label("Ты состоишь в одном классе",systemImage:"checkmark.seal.fill");Text("Обычный участник. Управление классом и выдача ролей недоступны.").font(.footnote).foregroundStyle(.secondary) }
+   else {
+    TextField("Код приглашения",text:$joinCode).textInputAutocapitalization(.characters).autocorrectionDisabled()
+    Button("Отправить заявку на вступление"){Task{await m.joinClass(code:joinCode);joinCode=""}}.disabled(joinCode.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+    Divider()
+    TextField("Название нового класса",text:$newClassName)
+    Button("Запросить создание класса"){Task{await m.requestClassCreation(name:newClassName);newClassName=""}}.disabled(newClassName.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+    Text("Можно состоять только в одном классе. Создание требует одобрения владельца платформы; создатель заявки не получает прав управления.").font(.footnote).foregroundStyle(.secondary)
+   }
+   if let message=m.classAccessMessage{Text(message).font(.footnote).foregroundStyle(.secondary)}
+  }
   Section("Участники"){ForEach(m.members){x in HStack{Text(x.user_id.uuidString.prefix(8));Spacer();Text(x.member_role).foregroundStyle(.secondary)}}}
   Section("Уведомления"){ForEach(m.notifications){n in Button{if n.read_at == nil{Task{await m.markRead(n)}}}label:{VStack(alignment:.leading){Text(n.title).font(.headline);Text(n.body).font(.subheadline).foregroundStyle(.secondary);Text(n.created_at).font(.caption2).foregroundStyle(.tertiary)}}.buttonStyle(.plain)}}
+  if m.isPlatformCreator {
+   Section("Центр безопасности"){
+    Button("Обновить сигналы"){Task{await m.loadSecurityEvents()}}
+    if m.securityEvents.isEmpty{Text("Подозрительных действий пока не обнаружено.").foregroundStyle(.secondary)}
+    ForEach(m.securityEvents){event in
+     VStack(alignment:.leading,spacing:6){
+      Text(event.event_type.replacingOccurrences(of:"_",with:" ")).font(.headline)
+      Text([event.subject_name,event.email,event.severity,event.created_at].compactMap{$0}.joined(separator:" · ")).font(.caption).foregroundStyle(.secondary)
+      if let id=event.subject_user_id,id != UUID(uuidString:"74aceade-0c98-428a-a4b3-aeadc0dcd7d5"){
+       if event.is_blocked == true && event.blocked_until != nil {
+        Button("Снять временное ограничение"){Task{await m.liftSuspension(id)}}
+       }else{
+        HStack{
+         Button("15 мин"){Task{await m.suspendUser(id,minutes:15)}}
+         Button("1 час"){Task{await m.suspendUser(id,minutes:60)}}
+         Button("24 часа"){Task{await m.suspendUser(id,minutes:1440)}}
+        }.buttonStyle(.bordered)
+       }
+      }
+     }.padding(.vertical,4)
+    }
+   }
+  }
   Section{Button("Обновить данные"){Task{await m.refresh()}};Button("Выйти из аккаунта",role:.destructive){Task{await m.signOut()}}}
  }.navigationTitle("Ещё")}}
 }
