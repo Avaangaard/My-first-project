@@ -148,7 +148,7 @@ import WidgetKit
   formatter.dateFormat="yyyy-MM-dd"
   do{
    lessons=try await service.lessons(profile:profile,from:formatter.string(from:monday),to:formatter.string(from:sunday))
-   WidgetSnapshotStore.save(WidgetSnapshot(className:className,updatedAt:.now,lessons:lessons.compactMap(\\.widgetLesson)))
+   WidgetSnapshotStore.save(WidgetSnapshot(className:className,updatedAt:.now,lessons:lessons.compactMap(\.widgetLesson)))
    WidgetCenter.shared.reloadAllTimelines()
    await syncLiveActivity()
   }catch{errorMessage=error.localizedDescription}
