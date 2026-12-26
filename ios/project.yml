@@ -54,3 +54,28 @@ targets:
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
         TARGETED_DEVICE_FAMILY: "1,2"
+
+  SchoolHubTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: SchoolHubTests
+    dependencies:
+      - target: SchoolHub
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ru.schoolhub.ios.tests
+        SWIFT_VERSION: "5.9"
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  SchoolHub:
+    build:
+      targets:
+        SchoolHub: all
+        SchoolHubWidgets: all
+        SchoolHubTests: [test]
+    test:
+      targets:
+        - SchoolHubTests
