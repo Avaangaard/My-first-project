@@ -59,6 +59,29 @@ final class NextLessonResolverTests: XCTestCase {
         XCTAssertEqual(result?.isCurrent, false)
     }
 
+    func testLessonIsCurrentAtExactStartTime() {
+        let lesson = lesson("starts-now", start: 100, end: 200)
+
+        let result = NextLessonResolver.currentOrNext(
+            in: [lesson],
+            at: lesson.startsAt
+        )
+
+        XCTAssertEqual(result?.lesson.id, "starts-now")
+        XCTAssertEqual(result?.isCurrent, true)
+    }
+
+    func testLessonIsNotCurrentAtExactEndTime() {
+        let lesson = lesson("just-ended", start: 100, end: 200)
+
+        let result = NextLessonResolver.currentOrNext(
+            in: [lesson],
+            at: lesson.endsAt
+        )
+
+        XCTAssertNil(result)
+    }
+
     func testReturnsNilWhenNoFutureLessonExists() {
         let ended = lesson("ended", start: 100, end: 200)
 
