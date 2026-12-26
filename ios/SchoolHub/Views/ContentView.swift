@@ -76,7 +76,7 @@ struct ChatNativeView:View{
  @State private var draft=""
  var body:some View{NavigationStack{VStack(spacing:0){
   if m.groupID == nil{ContentUnavailableView("Нет доступа к чату",systemImage:"bubble.left.and.bubble.right",description:Text("Сначала вступи в класс."))}
-  else{List(m.messages){msg in VStack(alignment:.leading,spacing:5){Text("Участник · \(msg.sender_id.uuidString.prefix(8))").font(.caption.bold()).foregroundStyle(.secondary);Text(msg.body);Text(msg.created_at).font(.caption2).foregroundStyle(.tertiary)}}
+  else{List(m.messages){msg in VStack(alignment:.leading,spacing:5){Text(m.memberNames[msg.sender_id] ?? "Участник").font(.caption.bold()).foregroundStyle(.secondary);Text(msg.body);Text(msg.created_at).font(.caption2).foregroundStyle(.tertiary)}}
    HStack{TextField("Сообщение классу…",text:$draft,axis:.vertical).textFieldStyle(.roundedBorder);Button{let s=draft.trimmingCharacters(in:.whitespacesAndNewlines);guard !s.isEmpty else{return};Task{await m.sendMessage(s);draft=""}}label:{Image(systemName:"arrow.up.circle.fill").font(.title)}.disabled(draft.trimmingCharacters(in:.whitespaces).isEmpty)}.padding()
   }
  }.navigationTitle("Чат класса").task{while !Task.isCancelled{await m.refreshChat();try? await Task.sleep(for:.seconds(12))}}.toolbar{Button{Task{await m.refreshChat()}}label:{Image(systemName:"arrow.clockwise")}}}}
