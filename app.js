@@ -192,6 +192,35 @@ async function loadControlCenter(users){
  [[ "Пользователи",rows.length ],["Активные",active],["Отключённые",blocked],["Классы",classCount],["Участия в классах",memberCount]].forEach(([label,value])=>{const card=document.createElement("article");card.className="platform-stat-card";const strong=document.createElement("strong");strong.textContent=String(value);const small=document.createElement("span");small.textContent=label;card.append(strong,small);host.append(card);});
  const audience=document.querySelector("#announcementAudience");if(audience){const current=audience.value;audience.innerHTML='<option value="all">Всем пользователям</option>';(groups||[]).forEach(g=>{const o=document.createElement("option");o.value=String(g.id);o.textContent="Класс "+g.class_name;audience.append(o);});audience.value=[...audience.options].some(o=>o.value===current)?current:"all";}
  await loadPlatformActivity();
+ await loadSecurityEvents();
+}
+async function loadSecurityEvents(){
+ const host=document.querySelector("#securityEventsList");if(!host||currentUser?.id!=="74aceade-0c98-428a-a4b3-aeadc0dcd7d5")return;
+ host.textContent="Проверяю сигналы безопасности…";
+ const {data,error}=await db.rpc("admin_list_security_events",{p_limit:80});
+ if(error){host.textContent="Не удалось загрузить события безопасности: "+error.message;return;}
+ host.innerHTML="";
+ if(!data?.length){host.innerHTML='<div class="empty">Подозрительных действий пока не обнаружено.</div>';return;}
+ const labels={invalid_invite_code:"Неверный код приглашения",second_class_join_attempt:"Попытка вступить во второй класс",multiple_class_join_requests:"Заявки в несколько классов",class_creation_limit_attempt:"Повторная заявка на создание класса",automatic_temporary_suspension:"Автоматическое временное ограничение",temporary_suspension:"Временное ограничение",temporary_suspension_lifted:"Ограничение снято",permanent_access_block:"Постоянное ограничение доступа",class_join_requested:"Заявка на вступление",class_creation_requested:"Заявка на создание класса",class_join_approved:"Вступление одобрено",class_created_for_user:"Класс создан для пользователя",join_approval_blocked_single_class_rule:"Заявка отклонена: пользователь уже состоит в классе"};
+ data.forEach(item=>{
+  const card=document.createElement("article");card.className="history-item";
+  const head=document.createElement("div");head.className="history-head";
+  const title=document.createElement("strong");title.textContent=labels[item.event_type]||item.event_type;
+  const time=document.createElement("time");time.textContent=new Date(item.created_at).toLocaleString("ru-RU");head.append(title,time);
+  const detail=document.createElement("p");detail.textContent=[item.subject_name,item.email,item.severity==="critical"?"Критично":item.severity==="high"?"Высокий риск":item.severity==="warning"?"Предупреждение":"Событие",item.details?.requested_class_name||item.details?.reason||null,item.details?.attempts_15m?("Попыток: "+item.details.attempts_15m):null,item.blocked_until?("Ограничен до "+new Date(item.blocked_until).toLocaleString("ru-RU")):null].filter(Boolean).join(" · ");
+  card.append(head,detail);
+  if(item.subject_user_id&&item.subject_user_id!=="74aceade-0c98-428a-a4b3-aeadc0dcd7d5"){
+   const actions=document.createElement("div");actions.className="request-actions";
+   if(item.is_blocked&&item.blocked_until){
+    const lift=document.createElement("button");lift.className="ghost";lift.type="button";lift.textContent="Снять временное ограничение";
+    lift.onclick=async()=>{lift.disabled=true;const result=await db.rpc("admin_lift_user_suspension",{p_user_id:item.subject_user_id});if(result.error){lift.disabled=false;alert(result.error.message);}else await loadPlatformRoles();};actions.append(lift);
+   }else if(!item.is_blocked){
+    [[15,"15 минут"],[60,"1 час"],[1440,"24 часа"]].forEach(([minutes,label])=>{const b=document.createElement("button");b.className="ghost";b.type="button";b.textContent="Ограничить: "+label;b.onclick=async()=>{if(!confirm("Временно ограничить доступ пользователя "+(item.email||item.subject_name)+" на "+label+"?"))return;b.disabled=true;const result=await db.rpc("admin_suspend_user",{p_user_id:item.subject_user_id,p_minutes:minutes,p_reason:"Решение владельца по сигналу безопасности"});if(result.error){b.disabled=false;alert(result.error.message);}else await loadPlatformRoles();};actions.append(b);});
+   }
+   card.append(actions);
+  }
+  host.append(card);
+ });
 }
 async function loadPlatformActivity(){
  const host=document.querySelector("#platformActivityList");if(!host)return;
@@ -709,7 +738,7 @@ function renderPlatformAccessUsers(users){
    const name=document.createElement("strong");name.textContent=u.display_name||"Пользователь";
    const email=document.createElement("small");email.textContent=u.email||"Без электронной почты";
    const details=document.createElement("small");details.textContent=[u.class_name?"Профиль: "+u.class_name:"Класс в профиле не указан",u.class_membership?"Состоит в классе "+u.class_membership:"Не состоит ни в одном классе",roleNames[u.role]||"Участник",u.email_confirmed?"Почта подтверждена":"Почта не подтверждена"].join(" · ");
-   const status=document.createElement("span");status.className="platform-user-status"+(u.is_blocked?" blocked":"");status.textContent=u.is_blocked?"Доступ отключён":"Доступ активен";
+   const status=document.createElement("span");status.className="platform-user-status"+(u.is_blocked?" blocked":"");status.textContent=u.is_blocked?(u.blocked_until?"Временно ограничен до "+new Date(u.blocked_until).toLocaleString("ru-RU"):"Доступ отключён"):"Доступ активен";
    main.append(name,email,details,status);row.append(main);
    const created=document.createElement("small");created.className="platform-user-date";created.textContent="Регистрация: "+(u.created_at?new Date(u.created_at).toLocaleDateString("ru-RU"):"—");row.append(created);
    if(creator&&u.role!=="creator"&&u.user_id!==currentUser.id){
@@ -724,6 +753,15 @@ function renderPlatformAccessUsers(users){
      await loadPlatformRoles();
     };
     row.append(action);
+    if(u.is_blocked&&u.blocked_until){
+     const lift=document.createElement("button");lift.type="button";lift.className="ghost platform-user-action";lift.textContent="Снять временное ограничение";
+     lift.onclick=async()=>{lift.disabled=true;const {error}=await db.rpc("admin_lift_user_suspension",{p_user_id:u.user_id});if(error){lift.disabled=false;if(msg)msg.textContent=error.message;}else{if(msg)msg.textContent="Временное ограничение снято.";await loadPlatformRoles();}};
+     row.append(lift);
+    }else if(!u.is_blocked){
+     const suspend=document.createElement("button");suspend.type="button";suspend.className="ghost platform-user-action";suspend.textContent="Ограничить на 1 час";
+     suspend.onclick=async()=>{if(!confirm("Временно ограничить доступ "+(u.email||u.display_name)+" на 1 час?"))return;suspend.disabled=true;const {error}=await db.rpc("admin_suspend_user",{p_user_id:u.user_id,p_minutes:60,p_reason:"Временное ограничение владельцем платформы"});if(error){suspend.disabled=false;if(msg)msg.textContent=error.message;}else{if(msg)msg.textContent="Доступ временно ограничен на 1 час.";await loadPlatformRoles();}};
+     row.append(suspend);
+    }
    }
    host.append(row);
   });
@@ -802,7 +840,7 @@ async function loadAdminClasses(){
   card.append(del);host.append(card);
  });
 }
-document.querySelector("#requestClassCreationForm").onsubmit=async e=>{e.preventDefault();const name=document.querySelector("#requestClassCreationName").value.trim();const msg=document.querySelector("#requestClassCreationMessage");if(!navigator.onLine){msg.textContent="Для отправки заявки нужен интернет.";return;}msg.textContent="Отправляю заявку…";const {error}=await db.rpc("request_class_creation",{p_class_name:name});if(error){msg.textContent="Не удалось отправить заявку: "+error.message;return;}document.querySelector("#requestClassCreationName").value="";msg.textContent="Заявка отправлена главному администратору. Класс появится после одобрения.";};
+document.querySelector("#requestClassCreationForm").onsubmit=async e=>{e.preventDefault();const name=document.querySelector("#requestClassCreationName").value.trim();const msg=document.querySelector("#requestClassCreationMessage");if(!navigator.onLine){msg.textContent="Для отправки заявки нужен интернет.";return;}msg.textContent="Отправляю заявку…";const {error}=await db.rpc("request_class_creation",{p_class_name:name});if(error){msg.textContent="Не удалось отправить заявку: "+error.message;return;}document.querySelector("#requestClassCreationName").value="";const messages={pending:"Заявка отправлена владельцу платформы. После одобрения ты станешь обычным участником без прав управления.",already_has_class:"У тебя уже есть класс. Создать второй нельзя.",pending_join:"У тебя уже есть заявка на вступление в класс. Дождись решения."};msg.textContent=messages[data]||"Заявка отправлена владельцу платформы.";};
 
 document.querySelector("#adminCreateClassForm").onsubmit=async e=>{
  e.preventDefault();
@@ -883,7 +921,7 @@ document.querySelector("#joinClassForm").onsubmit=async e=>{
  msg.textContent="Отправляю заявку…";
  const {data,error}=await db.rpc("request_to_join_class",{p_code:code});
  if(error){msg.textContent=error.message;return;}
- msg.textContent=data==="already_member"?"Ты уже состоишь в этой группе.":"Заявка отправлена. Дождись решения владельца.";
+ const messages={already_member:"Ты уже состоишь в этом классе.",already_in_class:"У тебя уже есть класс. Один аккаунт может состоять только в одном классе.",pending:"Заявка уже отправлена. Дождись решения владельца.",pending_other_class:"У тебя уже есть незавершённая заявка в другой класс.",pending_creation:"Сначала дождись решения по заявке на создание класса.",invalid_code:"Код приглашения не найден. Проверь его и попробуй снова.",temporarily_suspended:"Слишком много неверных кодов. Доступ временно ограничен на 15 минут."};msg.textContent=messages[data]||"Заявка отправлена. Дождись решения владельца.";
  document.querySelector("#joinClassForm").reset();
 };
 
