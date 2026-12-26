@@ -12,7 +12,7 @@ import WidgetKit
  var homework:[HomeworkItem]=[];var completedHomework:Set<Int64>=[]
  var messages:[ChatMessage]=[];var members:[ClassMember]=[];var memberNames:[UUID:String]=[:];var notifications:[ClassNotification]=[]
  var groupID:Int64?;var isPlatformAdmin=false;var isPlatformCreator=false;var memberRole="Участник"
- var securityEvents:[SecurityEvent]=[];var classAccessMessage:String?
+ var securityEvents:[SecurityEvent]=[];var adminClasses:[AdminClassSummary]=[];var adminCreationRequests:[AdminCreationRequest]=[];var platformUsers:[PlatformUserSummary]=[];var classAccessMessage:String?
  var preferredColorScheme:ColorScheme?=UserDefaults.standard.string(forKey:"schoolhub.appearance")=="light" ? .light:.dark
  var nextLesson:NextLessonResolver.Result?{NextLessonResolver.currentOrNext(in:lessons.compactMap(\.widgetLesson),at:.now)}
  func setAppearance(_ value:String){UserDefaults.standard.set(value,forKey:"schoolhub.appearance");preferredColorScheme=value=="light" ? .light:.dark}
@@ -61,6 +61,35 @@ import WidgetKit
    await refresh()
   }catch{classAccessMessage=error.localizedDescription}
  }
+ func loadAdminData()async{
+  guard isPlatformAdmin else{return}
+  do{
+   adminClasses=try await service.adminClasses()
+   adminCreationRequests=try await service.adminCreationRequests()
+   if isPlatformCreator{platformUsers=try await service.platformUsers()}
+  }catch{errorMessage=error.localizedDescription}
+ }
+ func reviewJoin(_ id:Int64,approve:Bool)async{
+  do{let result=try await service.reviewJoinRequest(id:id,approve:approve);classAccessMessage=result=="approved" ? "Заявка одобрена.":"Заявка обработана: \(result)";await loadAdminData()}
+  catch{errorMessage=error.localizedDescription}
+ }
+ func reviewCreation(_ id:Int64,approve:Bool)async{
+  do{let result=try await service.reviewCreationRequest(id:id,approve:approve);classAccessMessage=result=="approved" ? "Класс создан, пользователь добавлен как участник.":"Заявка обработана: \(result)";await loadAdminData()}
+  catch{errorMessage=error.localizedDescription}
+ }
+ func rotateInvite(_ groupID:Int64)async{
+  do{let code=try await service.rotateInvite(groupID:groupID);classAccessMessage="Новый код приглашения: \(code)";await loadAdminData()}
+  catch{errorMessage=error.localizedDescription}
+ }
+ func removeMember(groupID:Int64,userID:UUID)async{
+  do{try await service.removeClassMember(groupID:groupID,userID:userID);await loadAdminData()}
+  catch{errorMessage=error.localizedDescription}
+ }
+ func setPlatformRole(userID:UUID,role:String)async{
+  guard isPlatformCreator else{return}
+  do{try await service.setPlatformRole(userID:userID,role:role);await loadAdminData()}
+  catch{errorMessage=error.localizedDescription}
+ }
  func loadSecurityEvents()async{
   guard isPlatformCreator else{return}
   do{securityEvents=try await service.securityEvents()}catch{errorMessage=error.localizedDescription}
@@ -78,6 +107,7 @@ import WidgetKit
    displayName=profile?.display_name ?? "";className=profile?.class_name ?? "10А"
    isPlatformAdmin=(try? await service.isPlatformAdmin()) ?? false
    isPlatformCreator=(userID==UUID(uuidString:"74aceade-0c98-428a-a4b3-aeadc0dcd7d5"))
+   if isPlatformAdmin { await loadAdminData() }
    if isPlatformCreator { await loadSecurityEvents() }
    let membership=try await service.membership(userID:userID)
    groupID=membership?.group_id;memberRole=membership?.member_role ?? (isPlatformAdmin ? "Администратор":"Нет класса")
@@ -127,5 +157,5 @@ import WidgetKit
  func refreshCalendar(around date:Date)async{let cal=Calendar.current;guard let interval=cal.dateInterval(of:.month,for:date)else{return};let f=DateFormatter();f.locale=Locale(identifier:"en_US_POSIX");f.dateFormat="yyyy-MM-dd";do{events=try await service.calendarEvents(from:f.string(from:interval.start),to:f.string(from:interval.end.addingTimeInterval(-1)))}catch{errorMessage=error.localizedDescription}}
  func sendMessage(_ text:String)async{guard let groupID,let id=try? await service.currentUserID() else{return};do{try await service.sendMessage(groupID:groupID,userID:id,body:text);await refreshChat()}catch{errorMessage=error.localizedDescription}}
  func markRead(_ n:ClassNotification)async{do{try await service.markNotificationRead(id:n.id.rawValue);if let i=notifications.firstIndex(where:{$0.id==n.id}){notifications[i]=ClassNotification(id:n.id,title:n.title,body:n.body,notification_type:n.notification_type,created_at:n.created_at,read_at:ISO8601DateFormatter().string(from:.now))}}catch{errorMessage=error.localizedDescription}}
- func signOut()async{do{try await service.signOut();for activity in Activity<SchoolHubActivityAttributes>.activities { await activity.end(nil,dismissalPolicy:.immediate) };isAuthenticated=false;lessons=[];notes=[];events=[];homework=[];completedHomework=[];messages=[];members=[];memberNames=[:];notifications=[];securityEvents=[];groupID=nil;displayName="";isPlatformCreator=false;WidgetSnapshotStore.clear();WidgetCenter.shared.reloadAllTimelines()}catch{errorMessage=error.localizedDescription}}
+ func signOut()async{do{try await service.signOut();for activity in Activity<SchoolHubActivityAttributes>.activities { await activity.end(nil,dismissalPolicy:.immediate) };isAuthenticated=false;lessons=[];notes=[];events=[];homework=[];completedHomework=[];messages=[];members=[];memberNames=[:];notifications=[];securityEvents=[];adminClasses=[];adminCreationRequests=[];platformUsers=[];groupID=nil;displayName="";isPlatformCreator=false;WidgetSnapshotStore.clear();WidgetCenter.shared.reloadAllTimelines()}catch{errorMessage=error.localizedDescription}}
 }
