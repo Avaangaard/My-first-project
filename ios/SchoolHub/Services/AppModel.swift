@@ -52,7 +52,7 @@ import WidgetKit
  func requestClassCreation(name:String)async{
   do{
    let result=try await service.requestClassCreation(name:name.trimmingCharacters(in:.whitespacesAndNewlines))
-   let messages=["pending":"Заявка отправлена. После одобрения ты станешь обычным участником без прав управления.","already_has_class":"У тебя уже есть класс. Создать второй нельзя.","pending_join":"Сначала дождись решения по заявке на вступление.","pending":"Заявка уже отправлена."]
+   let messages=["pending":"Заявка отправлена. После одобрения ты станешь обычным участником без прав управления.","already_has_class":"У тебя уже есть класс. Создать второй нельзя.","pending_join":"Сначала дождись решения по заявке на вступление."]
    classAccessMessage=messages[result] ?? result
    await refresh()
   }catch{classAccessMessage=error.localizedDescription}
