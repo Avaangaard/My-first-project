@@ -32,7 +32,7 @@ struct SchoolHubTabs:View{
  ScheduleNativeView().tabItem{Label("Расписание",systemImage:"calendar.day.timeline.left")}.tag(0)
  CalendarNativeView().tabItem{Label("Календарь",systemImage:"calendar")}.tag(1)
  NotesNativeView().tabItem{Label("Заметки",systemImage:"note.text")}.tag(2)
- HomeworkNativeView().tabItem{Label("Задания",systemName:"book.closed")}.tag(3)
+ HomeworkNativeView().tabItem{Label("Задания",systemImage:"book.closed")}.tag(3)
  ChatNativeView().tabItem{Label("Чат",systemImage:"bubble.left.and.bubble.right")}.tag(4)
  MoreNativeView().tabItem{Label("Ещё",systemImage:"square.grid.2x2")}.tag(5)
  }.onOpenURL{url in
