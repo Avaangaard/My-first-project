@@ -35,6 +35,10 @@ import WidgetKit
    isAuthenticated=true;await load(userID:id)
   }catch{errorMessage=error.localizedDescription}
  }
+ func verifyAccess()async{
+  do{guard try await service.appAccessAllowed() else{await signOut();errorMessage="Доступ временно ограничён владельцем платформы.";return}}
+  catch{errorMessage=error.localizedDescription}
+ }
  func refresh()async{
   guard let id=try? await service.currentUserID() else{return}
   do{guard try await service.appAccessAllowed() else{await signOut();errorMessage="Доступ временно ограничён владельцем платформы.";return}}
