@@ -70,16 +70,16 @@ final class SupabaseService{
  }
  func deleteCalendarEvent(id:String)async throws{try await db().from("user_calendar_events").delete().eq("id",value:id).execute()}
  func homework(groupID:Int64)async throws->[HomeworkItem]{
-  try await db().from("class_homework").select().eq("group_id",value:groupID).order("created_at",ascending:false).limit(100).execute().value
+  try await db().from("class_homework").select().eq("group_id",value:String(groupID)).order("created_at",ascending:false).limit(100).execute().value
  }
  func completedHomework(userID:UUID,ids:[Int64])async throws->Set<Int64>{
   guard !ids.isEmpty else{return []}
-  let rows:[HomeworkCompletionRow]=try await db().from("class_homework_completions").select("homework_id").eq("user_id",value:userID.uuidString).in("homework_id",values:ids).execute().value
+  let rows:[HomeworkCompletionRow]=try await db().from("class_homework_completions").select("homework_id").eq("user_id",value:userID.uuidString).in("homework_id",values:ids.map(String.init)).execute().value
   return Set(rows.map(\.homework_id))
  }
  func setHomeworkCompleted(id:Int64,userID:UUID,completed:Bool)async throws{
   if completed{try await db().from("class_homework_completions").insert(HomeworkCompletionInsert(homework_id:id,user_id:userID)).execute()}
-  else{try await db().from("class_homework_completions").delete().eq("homework_id",value:id).eq("user_id",value:userID.uuidString).execute()}
+  else{try await db().from("class_homework_completions").delete().eq("homework_id",value:String(id)).eq("user_id",value:userID.uuidString).execute()}
  }
  func messages(groupID:Int64)async throws->[ChatMessage]{
   try await db().from("class_messages").select().eq("group_id",value:groupID).order("created_at",ascending:true).limit(150).execute().value
