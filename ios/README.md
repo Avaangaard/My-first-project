@@ -59,3 +59,21 @@ The current data adapter starts with the schedule and profile tables. Other web 
 ## Build and verification notes
 
 The GitHub repository does not provide an Apple build environment. Xcode compilation, signing, simulator testing, App Group entitlement verification, and on-device widget validation must be completed on a Mac with Xcode. Web regression tests remain independent and should continue to run unchanged.
+
+## Shared class access and security
+
+Both the web and native clients use the same server-enforced class rules:
+- A regular account can have one active class membership only.
+- Joining an existing class uses an invite code and a platform approval request.
+- Creating a class is a one-time request per account and requires platform approval.
+- A user who requested a class becomes a regular `member`, never a class owner or moderator.
+- Class roles, invites, approvals, and class administration remain under platform-owner control.
+
+The security layer is enforced in PostgreSQL, not only in the interface:
+- A restrictive account-active policy is added to RLS-protected tables and Storage objects.
+- Repeated invalid invite codes are logged; eight failed attempts in fifteen minutes trigger a fifteen-minute automatic suspension.
+- High-risk events create an in-app notification for the platform creator.
+- Only the platform creator can inspect the security-event feed, apply a temporary suspension (5 minutes to 7 days), or lift a temporary suspension.
+- Permanent blocks remain separate from temporary suspensions.
+
+The owner sees security events in the web Control Center and in the native app's Security section. Alerts are in-app; APNs push delivery is not part of this implementation. A suspension blocks app data access through RLS and the access-check RPC, while the Auth account itself is retained.
