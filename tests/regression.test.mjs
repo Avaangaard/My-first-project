@@ -24,8 +24,25 @@ test("RLS hardening removes the broad permissive policy", () => {
  assert.match(migration,/create policy "Users manage their own calendar events"/);
  assert.match(migration,/create policy "Class members read homework"/);
 });
-test("service worker cache version is advanced", () => { assert.match(sw,/school-schedule-calendar-v33/); for(const asset of ["app.js","interface-settings.js","optimization.js","homework.js","premium.css"])assert.ok(sw.includes(asset)); });
+test("service worker cache version is advanced", () => { assert.match(sw,/school-schedule-calendar-v34/); for(const asset of ["app.js","interface-settings.js","optimization.js","homework.js","premium.css"])assert.ok(sw.includes(asset)); });
 test("auth screen does not promise a non-existent guest mode", () => { assert.doesNotMatch(html,/Можно продолжить как гость/); });
+test("offline state is announced accessibly and PWA cache is refreshed", () => {
+ assert.match(html,/id="networkStatusBanner"[^>]*role="status"[^>]*aria-live="polite"/);
+ assert.match(app,/addEventListener\("online",updateOfflineUi\)/);
+ assert.match(app,/addEventListener\("offline",updateOfflineUi\)/);
+ assert.match(app,/banner\.hidden=online/);
+ assert.match(sw,/school-schedule-calendar-v34/);
+});
+test("native iOS app supports named classmates, month calendar refresh and live chat refresh", () => {
+ const nativeView=read("../ios/SchoolHub/Views/ContentView.swift");
+ const nativeModel=read("../ios/SchoolHub/Services/AppModel.swift");
+ const nativeService=read("../ios/SchoolHub/Services/SupabaseService.swift");
+ assert.match(nativeView,/m\.memberNames\[msg\.sender_id\]/);
+ assert.match(nativeView,/Task\.sleep\(for:\.seconds\(12\)\)/);
+ assert.match(nativeModel,/refreshCalendar\(around date:Date\)/);
+ assert.match(nativeService,/func profiles\(userIDs:\[UUID\]\)/);
+});
+
 
 test("School Hub 2.0 adds private learning data and safe chat media", () => {
  const migration = read("../supabase/migrations/20261224232200_school_hub_2_0_personal_learning_and_class_media.sql");
@@ -51,7 +68,7 @@ test("School Hub 2.0 is wired into navigation and accessible UI", () => {
  assert.match(html,/id="sh20VoiceRecord"/);
  assert.match(app,/\["school2","✦","School Hub 2\.0"\]/);
  assert.match(app,/schoolhub:notes-synced/);
- assert.match(sw,/school-schedule-calendar-v33/);
+ assert.match(sw,/school-schedule-calendar-v34/);
  assert.match(sw,/school-hub-2\.js/);
 });
 
