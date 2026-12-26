@@ -14,7 +14,16 @@ struct ContentView:View{
    if let error=model.errorMessage{Text(error).font(.footnote).foregroundStyle(.red)}
    Spacer()
   }.padding(24).navigationBarHidden(true)}}}
-  .task{await model.restoreSession()}.tint(.indigo).preferredColorScheme(model.preferredColorScheme)
+  .task{
+   await model.restoreSession()
+   while !Task.isCancelled {
+    try? await Task.sleep(nanoseconds:30_000_000_000)
+    if model.isAuthenticated {
+     await model.verifyAccess()
+     if model.isPlatformCreator { await model.loadSecurityEvents() }
+    }
+   }
+  }.tint(.indigo).preferredColorScheme(model.preferredColorScheme)
  }
 }
 struct SchoolHubTabs:View{var body:some View{TabView{
