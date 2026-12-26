@@ -7,6 +7,10 @@ private struct CreateClassRPC:Encodable{let p_class_name:String}
 private struct SecurityEventsRPC:Encodable{let p_limit:Int}
 private struct SuspendUserRPC:Encodable{let p_user_id:UUID;let p_minutes:Int;let p_reason:String}
 private struct LiftSuspensionRPC:Encodable{let p_user_id:UUID}
+private struct ReviewRequestRPC:Encodable{let p_request_id:Int64;let p_approve:Bool}
+private struct GroupRPC:Encodable{let p_group_id:Int64}
+private struct RemoveMemberRPC:Encodable{let p_group_id:Int64;let p_user_id:UUID}
+private struct SetRoleRPC:Encodable{let p_user_id:UUID;let p_role:String}
 struct SchoolLesson: Decodable, Identifiable {
  let id:String; let lesson_date:String; let lesson_number:Int; let subject:String; let start_time:String; let end_time:String; let room:String?; let status:String
  enum CodingKeys:String,CodingKey{case id,lesson_date,lesson_number,subject,start_time,end_time,room,status}
@@ -47,6 +51,14 @@ final class SupabaseService{
  func requestClassCreation(name:String)async throws->String{
   try await db().rpc("request_class_creation",params:CreateClassRPC(p_class_name:name)).execute().value
  }
+ func adminClasses()async throws->[AdminClassSummary]{try await db().rpc("admin_list_classes").execute().value}
+ func adminCreationRequests()async throws->[AdminCreationRequest]{try await db().rpc("admin_list_class_creation_requests").execute().value}
+ func platformUsers()async throws->[PlatformUserSummary]{try await db().rpc("admin_list_platform_users").execute().value}
+ func reviewJoinRequest(id:Int64,approve:Bool)async throws->String{try await db().rpc("review_class_join_request",params:ReviewRequestRPC(p_request_id:id,p_approve:approve)).execute().value}
+ func reviewCreationRequest(id:Int64,approve:Bool)async throws->String{try await db().rpc("review_class_creation_request",params:ReviewRequestRPC(p_request_id:id,p_approve:approve)).execute().value}
+ func rotateInvite(groupID:Int64)async throws->String{try await db().rpc("rotate_my_class_join_code",params:GroupRPC(p_group_id:groupID)).execute().value}
+ func removeClassMember(groupID:Int64,userID:UUID)async throws{try await db().rpc("admin_remove_class_member",params:RemoveMemberRPC(p_group_id:groupID,p_user_id:userID)).execute()}
+ func setPlatformRole(userID:UUID,role:String)async throws{try await db().rpc("admin_set_platform_role",params:SetRoleRPC(p_user_id:userID,p_role:role)).execute()}
  func securityEvents()async throws->[SecurityEvent]{
   try await db().rpc("admin_list_security_events",params:SecurityEventsRPC(p_limit:80)).execute().value
  }
