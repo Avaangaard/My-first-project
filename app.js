@@ -163,6 +163,7 @@ function setupExtraTabs(){
  document.querySelector("#controlCenterClose")?.addEventListener("click",()=>activateTab("calendar"));
  document.querySelector("#controlCenterRefresh")?.addEventListener("click",()=>loadPlatformRoles());
  document.querySelector("#refreshPlatformActivity")?.addEventListener("click",loadPlatformActivity);
+ document.querySelector("#refreshSecurityEvents")?.addEventListener("click",loadSecurityEvents);
  document.querySelector("#platformAnnouncementForm")?.addEventListener("submit",sendPlatformAnnouncement);
  document.querySelector("#installAppOpen")?.addEventListener("click",()=>document.querySelector("#installHelp").hidden=false);
  document.querySelector("#installHelpClose")?.addEventListener("click",()=>document.querySelector("#installHelp").hidden=true);
