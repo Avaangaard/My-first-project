@@ -246,16 +246,18 @@ struct MoreNativeView:View{
      }.padding(.vertical,4)
     }
    }
-   Section("Заявки на создание классов") {
-    if m.adminCreationRequests.isEmpty { Text("Новых заявок нет.").foregroundStyle(.secondary) }
-    ForEach(m.adminCreationRequests){request in
-     VStack(alignment:.leading,spacing:6){
-      Text(request.class_name).font(.headline)
-      Text(request.display_name ?? "Пользователь").font(.caption).foregroundStyle(.secondary)
-      HStack{
-       Button("Одобрить"){Task{await m.reviewCreation(request.id,approve:true)}}
-       Button("Отклонить",role:.destructive){Task{await m.reviewCreation(request.id,approve:false)}}
-      }.buttonStyle(.bordered)
+   if m.isPlatformCreator {
+    Section("Заявки на создание классов") {
+     if m.adminCreationRequests.isEmpty { Text("Новых заявок нет.").foregroundStyle(.secondary) }
+     ForEach(m.adminCreationRequests){request in
+      VStack(alignment:.leading,spacing:6){
+       Text(request.class_name).font(.headline)
+       Text(request.display_name ?? "Пользователь").font(.caption).foregroundStyle(.secondary)
+       HStack{
+        Button("Одобрить"){Task{await m.reviewCreation(request.id,approve:true)}}
+        Button("Отклонить",role:.destructive){Task{await m.reviewCreation(request.id,approve:false)}}
+       }.buttonStyle(.bordered)
+      }
      }
     }
    }
