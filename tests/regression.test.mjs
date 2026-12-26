@@ -110,3 +110,15 @@ test("Security center warns owner and supports reversible timed suspensions", ()
  assert.match(app,/admin_suspend_user/);
  assert.match(app,/admin_lift_user_suspension/);
 });
+
+test("native owner center uses server-guarded class and role administration RPCs", () => {
+ const nativeView=read("../ios/SchoolHub/Views/ContentView.swift");
+ const nativeModel=read("../ios/SchoolHub/Services/AppModel.swift");
+ const nativeService=read("../ios/SchoolHub/Services/SupabaseService.swift");
+ assert.match(nativeView,/Управление классами/);
+ assert.match(nativeView,/Заявки на создание классов/);
+ assert.match(nativeView,/Роли пользователей/);
+ assert.match(nativeModel,/func reviewJoin\(_ id:Int64,approve:Bool\)/);
+ assert.match(nativeService,/admin_list_classes/);
+ assert.match(nativeService,/admin_set_platform_role/);
+});
