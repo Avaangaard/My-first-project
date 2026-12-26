@@ -51,7 +51,7 @@ test("School Hub 2.0 is wired into navigation and accessible UI", () => {
  assert.match(html,/id="sh20VoiceRecord"/);
  assert.match(app,/\["school2","✦","School Hub 2\.0"\]/);
  assert.match(app,/schoolhub:notes-synced/);
- assert.match(sw,/school-schedule-calendar-v32/);
+ assert.match(sw,/school-schedule-calendar-v33/);
  assert.match(sw,/school-hub-2\.js/);
 });
 
