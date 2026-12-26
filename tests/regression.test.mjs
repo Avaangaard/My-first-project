@@ -122,3 +122,10 @@ test("native owner center uses server-guarded class and role administration RPCs
  assert.match(nativeService,/admin_list_classes/);
  assert.match(nativeService,/admin_set_platform_role/);
 });
+
+test("schedule widget deep link opens the native schedule tab", () => {
+ const nativeView=read("../ios/SchoolHub/Views/ContentView.swift");
+ assert.match(nativeView,/TabView\(selection:\$selectedTab\)/);
+ assert.match(nativeView,/url\.scheme=="schoolhub" && url\.host=="schedule"/);
+ assert.match(nativeView,/selectedTab=0/);
+});
