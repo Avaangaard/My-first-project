@@ -57,7 +57,7 @@ This is a feature-complete core client, not yet a signed App Store release. The 
 - Native chat currently refreshes periodically rather than using a realtime subscription. Web chat already has realtime updates.
 - Native chat attachments, voice messages, reactions, replies, and class polls are not yet ported.
 - Schedule OCR and direct editing of personal schedule rows are not yet ported.
-- A successful macOS/Xcode build, simulator run, physical-device check, Apple team signing, and App Group entitlement verification are release gates.
+- The repository includes an XCTest target for current/next/cancelled lesson resolution. A successful macOS/Xcode build and simulator test run, physical-device check, Apple team signing, and App Group entitlement verification remain release gates until CI reports green.
 - TestFlight/App Store distribution requires the owner's Apple Developer account and signing credentials.
 
 ## Data and privacy rules
