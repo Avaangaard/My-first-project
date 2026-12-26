@@ -103,6 +103,69 @@ struct MoreNativeView:View{
   }
   Section("Участники"){ForEach(m.members){x in HStack{Text(m.memberNames[x.user_id] ?? "Участник");Spacer();Text(x.member_role).foregroundStyle(.secondary)}}}
   Section("Уведомления"){ForEach(m.notifications){n in Button{if n.read_at == nil{Task{await m.markRead(n)}}}label:{VStack(alignment:.leading){Text(n.title).font(.headline);Text(n.body).font(.subheadline).foregroundStyle(.secondary);Text(n.created_at).font(.caption2).foregroundStyle(.tertiary)}}.buttonStyle(.plain)}}
+  if m.isPlatformAdmin {
+   Section("Управление классами") {
+    Button("Обновить заявки и классы"){Task{await m.loadAdminData()}}
+    ForEach(m.adminClasses){group in
+     VStack(alignment:.leading,spacing:7){
+      Text(group.class_name).font(.headline)
+      Text("Участников: \(group.members.count)").font(.caption).foregroundStyle(.secondary)
+      if let code=group.invite_code { Text("Код: \(code)").font(.caption.monospaced()).textSelection(.enabled) }
+      Button("Создать новый код приглашения"){Task{await m.rotateInvite(group.id)}}
+      ForEach(group.requests){request in
+       VStack(alignment:.leading){
+        Text("Заявка: \(request.display_name ?? "Участник")").font(.subheadline)
+        HStack{
+         Button("Одобрить"){Task{await m.reviewJoin(request.id,approve:true)}}
+         Button("Отклонить",role:.destructive){Task{await m.reviewJoin(request.id,approve:false)}}
+        }.buttonStyle(.bordered)
+       }
+      }
+      ForEach(group.members){member in
+       HStack{
+        Text(member.display_name)
+        Spacer()
+        if m.isPlatformCreator && member.user_id != UUID(uuidString:"74aceade-0c98-428a-a4b3-aeadc0dcd7d5") {
+         Button("Исключить",role:.destructive){Task{await m.removeMember(groupID:group.id,userID:member.user_id)}}.font(.caption)
+        }
+       }
+      }
+     }.padding(.vertical,4)
+    }
+   }
+   Section("Заявки на создание классов") {
+    if m.adminCreationRequests.isEmpty { Text("Новых заявок нет.").foregroundStyle(.secondary) }
+    ForEach(m.adminCreationRequests){request in
+     VStack(alignment:.leading,spacing:6){
+      Text(request.class_name).font(.headline)
+      Text(request.display_name ?? "Пользователь").font(.caption).foregroundStyle(.secondary)
+      HStack{
+       Button("Одобрить"){Task{await m.reviewCreation(request.id,approve:true)}}
+       Button("Отклонить",role:.destructive){Task{await m.reviewCreation(request.id,approve:false)}}
+      }.buttonStyle(.bordered)
+     }
+    }
+   }
+  }
+  if m.isPlatformCreator {
+   Section("Роли пользователей") {
+    ForEach(m.platformUsers){user in
+     VStack(alignment:.leading,spacing:6){
+      Text(user.display_name).font(.headline)
+      Text([user.email,user.class_membership,user.role].compactMap{$0}.joined(separator:" · ")).font(.caption).foregroundStyle(.secondary)
+      if user.role != "creator" {
+       HStack{
+        Button("Обычный"){Task{await m.setPlatformRole(userID:user.user_id,role:"user")}}
+        Button("Модератор"){Task{await m.setPlatformRole(userID:user.user_id,role:"moderator")}}
+        Button("Админ"){Task{await m.setPlatformRole(userID:user.user_id,role:"admin")}}
+       }.buttonStyle(.bordered).font(.caption)
+      } else {
+       Text("Создатель платформы · защищённая роль").font(.caption).foregroundStyle(.secondary)
+      }
+     }.padding(.vertical,3)
+    }
+   }
+  }
   if m.isPlatformCreator {
    Section("Центр безопасности"){
     Button("Обновить сигналы"){Task{await m.loadSecurityEvents()}}
