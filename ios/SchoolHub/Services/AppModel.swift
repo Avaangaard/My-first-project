@@ -11,7 +11,8 @@ import WidgetKit
  var notes:[PersonalSchoolNote]=[];var events:[SchoolCalendarEvent]=[]
  var homework:[HomeworkItem]=[];var completedHomework:Set<Int64>=[]
  var messages:[ChatMessage]=[];var members:[ClassMember]=[];var notifications:[ClassNotification]=[]
- var groupID:Int64?;var isPlatformAdmin=false;var memberRole="Участник"
+ var groupID:Int64?;var isPlatformAdmin=false;var isPlatformCreator=false;var memberRole="Участник"
+ var securityEvents:[SecurityEvent]=[];var classAccessMessage:String?
  var preferredColorScheme:ColorScheme?=UserDefaults.standard.string(forKey:"schoolhub.appearance")=="light" ? .light:.dark
  var nextLesson:NextLessonResolver.Result?{NextLessonResolver.currentOrNext(in:lessons.compactMap(\.widgetLesson),at:.now)}
  func setAppearance(_ value:String){UserDefaults.standard.set(value,forKey:"schoolhub.appearance");preferredColorScheme=value=="light" ? .light:.dark}
@@ -34,13 +35,46 @@ import WidgetKit
    isAuthenticated=true;await load(userID:id)
   }catch{errorMessage=error.localizedDescription}
  }
- func refresh()async{guard let id=try? await service.currentUserID() else{return};await load(userID:id)}
+ func refresh()async{
+  guard let id=try? await service.currentUserID() else{return}
+  do{guard try await service.appAccessAllowed() else{await signOut();errorMessage="Доступ временно ограничён владельцем платформы.";return}}
+  catch{errorMessage=error.localizedDescription;return}
+  await load(userID:id)
+ }
+ func joinClass(code:String)async{
+  do{
+   let result=try await service.joinClass(code:code.trimmingCharacters(in:.whitespacesAndNewlines).uppercased())
+   let messages=["pending":"Заявка отправлена. Дождись одобрения владельца платформы.","already_member":"Ты уже состоишь в этом классе.","already_in_class":"У аккаунта уже есть класс. Второй класс недоступен.","pending_other_class":"У тебя уже есть заявка в другой класс.","pending_creation":"Сначала дождись решения по заявке на создание класса.","invalid_code":"Код приглашения не найден.","temporarily_suspended":"Из-за большого числа неверных кодов доступ временно ограничен на 15 минут."]
+   classAccessMessage=messages[result] ?? result
+   await refresh()
+  }catch{classAccessMessage=error.localizedDescription}
+ }
+ func requestClassCreation(name:String)async{
+  do{
+   let result=try await service.requestClassCreation(name:name.trimmingCharacters(in:.whitespacesAndNewlines))
+   let messages=["pending":"Заявка отправлена. После одобрения ты станешь обычным участником без прав управления.","already_has_class":"У тебя уже есть класс. Создать второй нельзя.","pending_join":"Сначала дождись решения по заявке на вступление.","pending":"Заявка уже отправлена."]
+   classAccessMessage=messages[result] ?? result
+   await refresh()
+  }catch{classAccessMessage=error.localizedDescription}
+ }
+ func loadSecurityEvents()async{
+  guard isPlatformCreator else{return}
+  do{securityEvents=try await service.securityEvents()}catch{errorMessage=error.localizedDescription}
+ }
+ func suspendUser(_ id:UUID,minutes:Int)async{
+  do{try await service.suspendUser(id:id,minutes:minutes);await loadSecurityEvents()}catch{errorMessage=error.localizedDescription}
+ }
+ func liftSuspension(_ id:UUID)async{
+  do{try await service.liftSuspension(id:id);await loadSecurityEvents()}catch{errorMessage=error.localizedDescription}
+ }
  private func load(userID:UUID)async{
   isLoading=true;defer{isLoading=false}
   do{
    let profile=try await service.profile(for:userID)
    displayName=profile?.display_name ?? "";className=profile?.class_name ?? "10А"
    isPlatformAdmin=(try? await service.isPlatformAdmin()) ?? false
+   isPlatformCreator=(userID==UUID(uuidString:"74aceade-0c98-428a-a4b3-aeadc0dcd7d5"))
+   if isPlatformCreator { await loadSecurityEvents() }
    let membership=try await service.membership(userID:userID)
    groupID=membership?.group_id;memberRole=membership?.member_role ?? (isPlatformAdmin ? "Администратор":"Нет класса")
    let cal=Calendar.current;let today=cal.startOfDay(for:.now);let wd=cal.component(.weekday,from:today)
@@ -83,5 +117,5 @@ import WidgetKit
  func toggleHomework(_ h:HomeworkItem)async{guard let id=try? await service.currentUserID() else{return};let done = !completedHomework.contains(h.id);do{try await service.setHomeworkCompleted(id:h.id,userID:id,completed:done);if done{completedHomework.insert(h.id)}else{completedHomework.remove(h.id)}}catch{errorMessage=error.localizedDescription}}
  func sendMessage(_ text:String)async{guard let groupID,let id=try? await service.currentUserID() else{return};do{try await service.sendMessage(groupID:groupID,userID:id,body:text);messages=try await service.messages(groupID:groupID)}catch{errorMessage=error.localizedDescription}}
  func markRead(_ n:ClassNotification)async{do{try await service.markNotificationRead(id:n.id.rawValue);if let i=notifications.firstIndex(where:{$0.id==n.id}){notifications[i]=ClassNotification(id:n.id,title:n.title,body:n.body,notification_type:n.notification_type,created_at:n.created_at,read_at:ISO8601DateFormatter().string(from:.now))}}catch{errorMessage=error.localizedDescription}}
- func signOut()async{do{try await service.signOut();for activity in Activity<SchoolHubActivityAttributes>.activities { await activity.end(nil,dismissalPolicy:.immediate) };isAuthenticated=false;lessons=[];notes=[];events=[];homework=[];completedHomework=[];messages=[];members=[];notifications=[];groupID=nil;displayName="";WidgetSnapshotStore.clear();WidgetCenter.shared.reloadAllTimelines()}catch{errorMessage=error.localizedDescription}}
+ func signOut()async{do{try await service.signOut();for activity in Activity<SchoolHubActivityAttributes>.activities { await activity.end(nil,dismissalPolicy:.immediate) };isAuthenticated=false;lessons=[];notes=[];events=[];homework=[];completedHomework=[];messages=[];members=[];notifications=[];securityEvents=[];groupID=nil;displayName="";isPlatformCreator=false;WidgetSnapshotStore.clear();WidgetCenter.shared.reloadAllTimelines()}catch{errorMessage=error.localizedDescription}}
 }
