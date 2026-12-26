@@ -23,7 +23,16 @@ struct ContentView:View{
      if model.isPlatformCreator { await model.loadSecurityEvents() }
     }
    }
-  }.tint(.indigo).preferredColorScheme(model.preferredColorScheme)
+  }.tint(.indigo)
+   .preferredColorScheme(model.preferredColorScheme)
+   .alert("Сообщение School Hub",isPresented:Binding(
+    get:{model.errorMessage != nil},
+    set:{if !$0{model.errorMessage=nil}}
+   )){
+    Button("Понятно"){model.errorMessage=nil}
+   } message:{
+    Text(model.errorMessage ?? "Произошла неизвестная ошибка.")
+   }
  }
 }
 struct SchoolHubTabs:View{
