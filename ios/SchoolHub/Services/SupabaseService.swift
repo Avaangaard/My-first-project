@@ -93,6 +93,11 @@ final class SupabaseService{
   struct P:Encodable{let user_id:UUID;let title:String;let body:String}
   try await db().from("personal_notes").insert(P(user_id:userID,title:title,body:body)).execute()
  }
+ func updateNote(id:UUID,userID:UUID,title:String,body:String)async throws{
+  struct P:Encodable{let title:String;let body:String;let updated_at:String}
+  let stamp=ISO8601DateFormatter().string(from:.now)
+  try await db().from("personal_notes").update(P(title:title,body:body,updated_at:stamp)).eq("id",value:id.uuidString).eq("user_id",value:userID.uuidString).execute()
+ }
  func deleteNote(id:UUID)async throws{try await db().from("personal_notes").delete().eq("id",value:id.uuidString).execute()}
  func calendarEvents(from:String,to:String)async throws->[SchoolCalendarEvent]{
   try await db().from("user_calendar_events").select().gte("event_date",value:from).lte("event_date",value:to).order("event_date",ascending:true).execute().value
