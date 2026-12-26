@@ -14,6 +14,11 @@ struct HomeworkItem: Decodable, Identifiable { let id:Int64; let group_id:Int64;
 struct ChatMessage: Decodable, Identifiable { let id:Int64; let group_id:Int64; let sender_id:UUID; let body:String; let created_at:String; let reply_to_id:Int64? }
 struct ClassMember: Decodable, Identifiable { var id:UUID{user_id}; let user_id:UUID; let group_id:Int64; let member_role:String; let joined_at:String? }
 struct ClassmateProfile: Decodable { let user_id:UUID; let display_name:String? }
+struct AdminClassMember: Decodable, Identifiable { var id:UUID{user_id};let user_id:UUID;let display_name:String }
+struct AdminJoinRequest: Decodable, Identifiable { let id:Int64;let user_id:UUID;let display_name:String?;let created_at:String? }
+struct AdminClassSummary: Decodable, Identifiable { let id:Int64;let class_name:String;let invite_code:String?;let members:[AdminClassMember];let requests:[AdminJoinRequest] }
+struct AdminCreationRequest: Decodable, Identifiable { let id:Int64;let user_id:UUID;let display_name:String?;let class_name:String;let created_at:String? }
+struct PlatformUserSummary: Decodable, Identifiable { var id:UUID{user_id};let user_id:UUID;let email:String?;let display_name:String;let class_name:String?;let class_membership:String?;let created_at:String?;let last_sign_in_at:String?;let email_confirmed:Bool?;let is_blocked:Bool?;let blocked_until:String?;let blocked_reason:String?;let role:String }
 struct HomeworkCompletionRow: Decodable { let homework_id:Int64 }
 struct ClassNotification: Decodable, Identifiable { let id:FlexibleDatabaseID; let title:String; let body:String; let notification_type:String; let created_at:String; let read_at:String? }
 struct CalendarEventInsert: Encodable { let event_date:String; let title:String; let start_time:String?; let note:String? }
