@@ -111,12 +111,7 @@ import WidgetKit
    if isPlatformCreator { await loadSecurityEvents() }
    let membership=try await service.membership(userID:userID)
    groupID=membership?.group_id;memberRole=membership?.member_role ?? (isPlatformAdmin ? "Администратор":"Нет класса")
-   let cal=Calendar.current;let today=cal.startOfDay(for:.now);let wd=cal.component(.weekday,from:today)
-   let monday=cal.date(byAdding:.day,value:-((wd+5)%7),to:today) ?? today
-   let sunday=cal.date(byAdding:.day,value:6,to:monday) ?? today
-   let f=DateFormatter();f.locale=Locale(identifier:"en_US_POSIX");f.dateFormat="yyyy-MM-dd"
-   let from=f.string(from:monday),to=f.string(from:sunday)
-   lessons=try await service.lessons(profile:profile,from:from,to:to)
+   await loadSchedule(around:.now, profile:profile)
    notes=(try? await service.notes(userID:userID)) ?? []
    let monthStart=cal.dateInterval(of:.month,for:today)?.start ?? monday
    let monthEnd=cal.dateInterval(of:.month,for:today)?.end ?? sunday
@@ -135,6 +130,29 @@ import WidgetKit
    await syncLiveActivity()
   }catch{errorMessage=error.localizedDescription}
  }
+ func loadSchedule(around date:Date)async{
+  guard let id=try? await service.currentUserID() else{return}
+  do{
+   let profile=try await service.profile(for:id)
+   await loadSchedule(around:date,profile:profile)
+  }catch{errorMessage=error.localizedDescription}
+ }
+ private func loadSchedule(around date:Date,profile:SchoolProfile?)async{
+  let calendar=Calendar.current
+  let day=calendar.startOfDay(for:date)
+  let weekday=calendar.component(.weekday,from:day)
+  let monday=calendar.date(byAdding:.day,value:-((weekday+5)%7),to:day) ?? day
+  let sunday=calendar.date(byAdding:.day,value:6,to:monday) ?? day
+  let formatter=DateFormatter()
+  formatter.locale=Locale(identifier:"en_US_POSIX")
+  formatter.dateFormat="yyyy-MM-dd"
+  do{
+   lessons=try await service.lessons(profile:profile,from:formatter.string(from:monday),to:formatter.string(from:sunday))
+   WidgetSnapshotStore.save(WidgetSnapshot(className:className,updatedAt:.now,lessons:lessons.compactMap(\\.widgetLesson)))
+   WidgetCenter.shared.reloadAllTimelines()
+   await syncLiveActivity()
+  }catch{errorMessage=error.localizedDescription}
+ }
  private func syncLiveActivity() async {
   guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
   let active = Activity<SchoolHubActivityAttributes>.activities
@@ -149,6 +167,11 @@ import WidgetKit
   else { _ = try? Activity.request(attributes: SchoolHubActivityAttributes(className: className), content: content, pushType: nil) }
  }
  func saveNote(title:String,body:String)async{guard let id=try? await service.currentUserID() else{return};do{try await service.saveNote(userID:id,title:title,body:body);notes=try await service.notes(userID:id)}catch{errorMessage=error.localizedDescription}}
+ func updateNote(_ note:PersonalSchoolNote,title:String,body:String)async{
+  guard let id=try? await service.currentUserID() else{return}
+  do{try await service.updateNote(id:note.id,userID:id,title:title,body:body);notes=try await service.notes(userID:id)}
+  catch{errorMessage=error.localizedDescription}
+ }
  func deleteNote(_ n:PersonalSchoolNote)async{do{try await service.deleteNote(id:n.id);notes.removeAll{$0.id==n.id}}catch{errorMessage=error.localizedDescription}}
  func addEvent(date:String,title:String,time:String?,note:String?)async{do{try await service.addCalendarEvent(date:date,title:title,time:time,note:note);await refresh()}catch{errorMessage=error.localizedDescription}}
  func deleteEvent(_ e:SchoolCalendarEvent)async{do{try await service.deleteCalendarEvent(id:e.id.rawValue);events.removeAll{$0.id==e.id}}catch{errorMessage=error.localizedDescription}}
