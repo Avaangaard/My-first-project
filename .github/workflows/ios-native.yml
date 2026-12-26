@@ -59,3 +59,11 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \
             build
+      - name: Run native iOS unit tests
+        run: |
+          xcodebuild \
+            -project ios/SchoolHub.xcodeproj \
+            -scheme SchoolHub \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            CODE_SIGNING_ALLOWED=NO \
+            test
