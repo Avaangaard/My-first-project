@@ -89,7 +89,8 @@ struct MoreNativeView:View{
   Section("Оформление"){Picker("Тема",selection:Binding(get:{m.preferredColorScheme == .light ? "light":"dark"},set:{m.setAppearance($0)})){Text("Тёмная").tag("dark");Text("Светлая").tag("light")}.pickerStyle(.segmented)}
   Section("Аккаунт"){LabeledContent("Имя",value:m.displayName.isEmpty ? "Не указано":m.displayName);LabeledContent("Класс",value:m.className);LabeledContent("Роль",value:m.memberRole);LabeledContent("Администратор платформы",value:m.isPlatformAdmin ? "Да":"Нет")}
   Section("Мой класс"){
-   if m.groupID != nil { Label("Ты состоишь в одном классе",systemImage:"checkmark.seal.fill");Text("Обычный участник. Управление классом и выдача ролей недоступны.").font(.footnote).foregroundStyle(.secondary) }
+   if m.isPlatformCreator { Label("Создатель платформы · доступ ко всем классам",systemImage:"crown.fill");Text("Права управления платформой закреплены за твоей учётной записью.").font(.footnote).foregroundStyle(.secondary) }
+   else if m.groupID != nil { Label("Ты состоишь в одном классе",systemImage:"checkmark.seal.fill");Text("Обычный участник. Управление классом и выдача ролей недоступны.").font(.footnote).foregroundStyle(.secondary) }
    else {
     TextField("Код приглашения",text:$joinCode).textInputAutocapitalization(.characters).autocorrectionDisabled()
     Button("Отправить заявку на вступление"){Task{await m.joinClass(code:joinCode);joinCode=""}}.disabled(joinCode.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
