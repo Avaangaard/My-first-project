@@ -477,7 +477,19 @@ function isRecurringOnDate(event,date){
  const local=localEvents.filter(x=>x.date===key).map(x=>({...x,kind:"plan",source:"local"}));
  return [...staticEventsForDate(date),...remote,...personal,...local];
 }
-function renderCalendar(){
+async function moveCalendarEvent(source,id,newDate){
+  if(source==="personal"){
+   if(!navigator.onLine)return;
+   const {error}=await db.from("user_calendar_events").update({event_date:newDate}).eq("id",id);
+   if(error){alert("Не удалось перенести событие: "+error.message);return;}
+   await loadCloudEvents();return;
+  }
+  if(source==="local"){
+   localEvents=localEvents.map(x=>x.id===id?{...x,date:newDate}:x);
+   saveStore(scopedKey("schoolCalendarEvents"),localEvents);renderCalendar();renderSelectedEvents();
+  }
+ }
+ function renderCalendar(){
  const y=monthCursor.getFullYear(),m=monthCursor.getMonth();document.querySelector("#monthLabel").textContent=monthNames[m]+" "+y;
  const first=new Date(y,m,1),offset=(first.getDay()+6)%7,total=new Date(y,m+1,0).getDate(),host=document.querySelector("#monthGrid");host.innerHTML="";
  for(let i=0;i<offset;i++){const blank=document.createElement("div");blank.className="calendar-cell blank";host.append(blank);}
@@ -485,14 +497,20 @@ function renderCalendar(){
   const d=new Date(y,m,n),events=allEventsForDate(d),cell=document.createElement("button");cell.className="calendar-cell"+(iso(d)===iso(selected)?" selected":"")+(iso(d)===iso(new Date())?" today":"");
   cell.innerHTML=`<span>${n}</span><i class="cell-dots"></i>`;
   const dots=cell.querySelector(".cell-dots");const kinds=[...new Set(events.map(e=>e.kind))];kinds.slice(0,3).forEach(kind=>{const dot=document.createElement("i");dot.className="dot "+(kind==="holiday"||kind==="memorial"?"holiday-dot":kind==="vacation"?"vacation-dot":"plan-dot");dots.append(dot);});
-  cell.title=events.map(e=>e.title).join(", ");cell.onclick=()=>{selected=d;renderDays();renderCalendar();renderSelectedEvents();loadSchedule();};host.append(cell);
+  cell.title=events.map(e=>e.title).join(", ");
+  cell.addEventListener("dragover",e=>{e.preventDefault();cell.classList.add("drag-over");});
+  cell.addEventListener("dragleave",()=>cell.classList.remove("drag-over"));
+  cell.addEventListener("drop",async e=>{e.preventDefault();cell.classList.remove("drag-over");const raw=e.dataTransfer?.getData("text/plain")||"";const [source,id]=raw.split(":");if((source==="personal"||source==="local")&&id)await moveCalendarEvent(source,source==="local"?Number(id):id,iso(d));});
+  cell.onclick=()=>{selected=d;renderDays();renderCalendar();renderSelectedEvents();loadSchedule();};host.append(cell);
  }
 }
 function renderSelectedEvents(){
  const title=document.querySelector("#calendarDayTitle");title.textContent=selected.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  const host=document.querySelector("#selectedEvents");const events=allEventsForDate(selected);host.innerHTML="";
  if(!events.length){host.innerHTML='<div class="empty">На эту дату событий нет.</div>';return;}
- events.forEach(e=>{const card=document.createElement("article");card.className="event-card "+e.kind;const top=document.createElement("div");top.className="event-title";top.textContent=e.title;const tag=document.createElement("span");tag.className="event-tag";tag.textContent=e.kind==="holiday"?"Праздник":e.kind==="memorial"?"Памятная дата":e.kind==="vacation"?"Каникулы":"Мой план";card.append(top,tag);if(e.start_time){const time=document.createElement("div");time.className="event-meta";time.textContent=e.start_time.slice(0,5);card.append(time);}if(e.note){const note=document.createElement("div");note.className="event-meta";note.textContent=e.note;card.append(note);}if(e.source==="personal"&&navigator.onLine){const del=document.createElement("button");del.className="delete-btn";del.textContent=e.recurrence&&e.recurrence!=="none"?"Удалить серию":"Удалить";del.onclick=async()=>{const {error}=await db.from("user_calendar_events").delete().eq("id",e.id);if(!error)loadCloudEvents();};card.append(del);}if(e.source==="local"){const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=()=>{localEvents=localEvents.filter(x=>x.id!==e.id);saveStore(scopedKey("schoolCalendarEvents"),localEvents);renderCalendar();renderSelectedEvents();};card.append(del);}host.append(card);});
+ events.forEach(e=>{const card=document.createElement("article");card.className="event-card "+e.kind;
+  if(e.source==="personal"||e.source==="local"){card.draggable=true;card.title="Перетащи событие на другую дату";card.addEventListener("dragstart",ev=>{ev.dataTransfer?.setData("text/plain",e.source+":"+e.id);if(ev.dataTransfer)ev.dataTransfer.effectAllowed="move";});}
+  const top=document.createElement("div");top.className="event-title";top.textContent=e.title;const tag=document.createElement("span");tag.className="event-tag";tag.textContent=e.kind==="holiday"?"Праздник":e.kind==="memorial"?"Памятная дата":e.kind==="vacation"?"Каникулы":"Мой план";card.append(top,tag);if(e.start_time){const time=document.createElement("div");time.className="event-meta";time.textContent=e.start_time.slice(0,5);card.append(time);}if(e.note){const note=document.createElement("div");note.className="event-meta";note.textContent=e.note;card.append(note);}if(e.source==="personal"&&navigator.onLine){const del=document.createElement("button");del.className="delete-btn";del.textContent=e.recurrence&&e.recurrence!=="none"?"Удалить серию":"Удалить";del.onclick=async()=>{const {error}=await db.from("user_calendar_events").delete().eq("id",e.id);if(!error)loadCloudEvents();};card.append(del);}if(e.source==="local"){const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=()=>{localEvents=localEvents.filter(x=>x.id!==e.id);saveStore(scopedKey("schoolCalendarEvents"),localEvents);renderCalendar();renderSelectedEvents();};card.append(del);}host.append(card);});
 }
 function icsEscape(value){return String(value||"").replace(/\\/g,"\\\\").replace(/\r?\n/g,"\\n").replace(/,/g,"\\,").replace(/;/g,"\\;");}
 function exportCalendarIcs(){
