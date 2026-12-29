@@ -231,16 +231,24 @@ function renderHolidays(){
  breakHost.innerHTML="";schoolBreaks.forEach(x=>{const d=document.createElement("article");d.className="holiday-row";const date=document.createElement("time");date.textContent=new Date(x.start+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"short"})+" — "+new Date(x.end+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"short",year:"numeric"});const body=document.createElement("div");const title=document.createElement("strong");title.textContent=x.title;body.append(title);d.append(date,body);breakHost.append(d);});
 }
 async function loadClassMembers(){
- const host=document.querySelector("#classMembersList");if(!host)return;host.innerHTML='<div class="empty">Загрузка участников…</div>';
- if(!currentUser||!activeClassGroupId){host.innerHTML='<div class="empty">Сначала войди в аккаунт и вступи в класс.</div>';return;}
- const {data:members,error}=await db.from("class_members").select("user_id,member_role,joined_at").eq("group_id",activeClassGroupId).order("joined_at");
- if(error){host.textContent="Не удалось загрузить участников: "+error.message;return;}
- const ids=(members||[]).map(x=>x.user_id);let profiles=[];
- if(ids.length){const p=await db.from("user_profiles").select("user_id,display_name,class_name").in("user_id",ids);if(p.error){host.textContent="Не удалось загрузить профили участников: "+p.error.message;return;}profiles=p.data||[];}
- const byId=new Map(profiles.map(x=>[x.user_id,x]));host.innerHTML="";document.querySelector("#memberCount").textContent=String(members.length);
- members.forEach(m=>{const p=byId.get(m.user_id)||{};const card=document.createElement("article");card.className="member-row";const avatar=document.createElement("span");avatar.className="member-avatar";avatar.textContent=(p.display_name||"У").trim().slice(0,1).toUpperCase();const info=document.createElement("div");const name=document.createElement("strong");name.textContent=p.display_name||"Участник";const meta=document.createElement("small");meta.textContent=m.member_role==="owner"?"Владелец класса":"Участник";info.append(name,meta);card.append(avatar,info);host.append(card);});
- if(!members.length)host.innerHTML='<div class="empty">В классе пока нет участников.</div>';
+ const host=document.querySelector("#classMembersList");if(!host)return;
+ host.innerHTML='<div class="empty">Загружаю пользователей приложения…</div>';
+ if(!currentUser){host.innerHTML='<div class="empty">Войди в аккаунт, чтобы увидеть пользователей приложения.</div>';return;}
+ const {data:members,error}=await db.rpc("list_app_users");
+ if(error){host.textContent="Не удалось загрузить пользователей приложения: "+error.message;return;}
+ const rows=Array.isArray(members)?members:[];
+ const count=document.querySelector("#memberCount");if(count)count.textContent=String(rows.length);
+ host.innerHTML="";
+ if(!rows.length){host.innerHTML='<div class="empty">Пока нет зарегистрированных пользователей.</div>';return;}
+ rows.forEach(m=>{
+  const card=document.createElement("article");card.className="member-row";
+  const avatar=document.createElement("span");avatar.className="member-avatar";avatar.textContent=(m.display_name||"П").trim().slice(0,1).toUpperCase();
+  const info=document.createElement("div");const name=document.createElement("strong");name.textContent=m.display_name||"Пользователь";
+  const meta=document.createElement("small");meta.textContent=m.class_name?("Класс: "+m.class_name):"Пользователь приложения";
+  info.append(name,meta);card.append(avatar,info);host.append(card);
+ });
 }
+
 async function loadCreatorChatOptions(){
  const wrap=document.querySelector("#creatorChatPickerWrap"),picker=document.querySelector("#creatorChatPicker");
  if(!wrap||!picker||currentUser?.id!=="74aceade-0c98-428a-a4b3-aeadc0dcd7d5")return false;
