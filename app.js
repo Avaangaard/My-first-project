@@ -494,21 +494,26 @@ function renderSelectedEvents(){
  if(!events.length){host.innerHTML='<div class="empty">На эту дату событий нет.</div>';return;}
  events.forEach(e=>{const card=document.createElement("article");card.className="event-card "+e.kind;const top=document.createElement("div");top.className="event-title";top.textContent=e.title;const tag=document.createElement("span");tag.className="event-tag";tag.textContent=e.kind==="holiday"?"Праздник":e.kind==="memorial"?"Памятная дата":e.kind==="vacation"?"Каникулы":"Мой план";card.append(top,tag);if(e.start_time){const time=document.createElement("div");time.className="event-meta";time.textContent=e.start_time.slice(0,5);card.append(time);}if(e.note){const note=document.createElement("div");note.className="event-meta";note.textContent=e.note;card.append(note);}if(e.source==="personal"&&navigator.onLine){const del=document.createElement("button");del.className="delete-btn";del.textContent=e.recurrence&&e.recurrence!=="none"?"Удалить серию":"Удалить";del.onclick=async()=>{const {error}=await db.from("user_calendar_events").delete().eq("id",e.id);if(!error)loadCloudEvents();};card.append(del);}if(e.source==="local"){const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=()=>{localEvents=localEvents.filter(x=>x.id!==e.id);saveStore(scopedKey("schoolCalendarEvents"),localEvents);renderCalendar();renderSelectedEvents();};card.append(del);}host.append(card);});
 }
-function icsEscape(value){return String(value||"").replace(/\\\\/g,"\\\\\\\\").replace(/\n/g,"\\\\n").replace(/,/g,"\\\\,").replace(/;/g,"\\\\;");}
- function exportCalendarIcs(){
-  const stamp=d=>d.toISOString().replace(/[-:]/g,"").replace(/\\.\\d{3}Z$/,"Z");
-  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//School Hub//Calendar 2.1//RU","CALSCALE:GREGORIAN","METHOD:PUBLISH"];
-  const push=(uid,title,date,time,note,allDay=false)=>{const day=String(date||"").replace(/-/g,"");if(!/^\\d{8}$/.test(day))return;lines.push("BEGIN:VEVENT","UID:"+icsEscape(uid)+"@schoolhub","DTSTAMP:"+stamp(new Date()),allDay?"DTSTART;VALUE=DATE:"+day:"DTSTART:"+day+"T"+String(time||"09:00").replace(":","")+"00", "SUMMARY:"+icsEscape(title),"DESCRIPTION:"+icsEscape(note),"END:VEVENT");};
-  const seen=new Set();
-  personalEvents.forEach(e=>{if(seen.has(e.id))return;seen.add(e.id);push("personal-"+e.id,e.title,e.event_date,e.start_time,e.note,!e.start_time);});
-  cloudEvents.forEach((e,i)=>push("class-"+(e.id||i),e.title,e.event_date,e.start_time,e.note,!e.start_time));
-  entries.forEach(e=>push("lesson-"+(e.id||e.lesson_date+"-"+e.lesson_number),e.subject,e.lesson_date,e.start_time,"Урок · кабинет "+(e.room||"не указан"),false));
-  lines.push("END:VCALENDAR");
-  const blob=new Blob([lines.join("\\r\\n")],{type:"text/calendar;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
-  a.href=url;a.download="school-hub-calendar.ics";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
- }
- document.querySelector("#exportCalendarIcs")?.addEventListener("click",exportCalendarIcs);
- document.querySelector("#monthPrev").onclick=()=>{monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()-1,1);renderCalendar();loadCloudEvents();};
+function icsEscape(value){return String(value||"").replace(/\\/g,"\\\\").replace(/\r?\n/g,"\\n").replace(/,/g,"\\,").replace(/;/g,"\\;");}
+function exportCalendarIcs(){
+ const stamp=d=>d.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,"Z");
+ const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//School Hub//Calendar 2.1//RU","CALSCALE:GREGORIAN","METHOD:PUBLISH"];
+ const push=(uid,title,date,time,note,allDay=false,recurrence="none")=>{
+  const day=String(date||"").replace(/-/g,"");if(!/^\d{8}$/.test(day))return;
+  lines.push("BEGIN:VEVENT","UID:"+icsEscape(uid)+"@schoolhub","DTSTAMP:"+stamp(new Date()),allDay?"DTSTART;VALUE=DATE:"+day:"DTSTART:"+day+"T"+String(time||"09:00").replace(":","")+"00");
+  if(["daily","weekly","monthly"].includes(recurrence))lines.push("RRULE:FREQ="+({daily:"DAILY",weekly:"WEEKLY",monthly:"MONTHLY"}[recurrence]));
+  lines.push("SUMMARY:"+icsEscape(title),"DESCRIPTION:"+icsEscape(note),"END:VEVENT");
+ };
+ const seen=new Set();
+ personalEvents.forEach(e=>{if(seen.has(e.id))return;seen.add(e.id);push("personal-"+e.id,e.title,e.event_date,e.start_time,e.note,!e.start_time,e.recurrence||"none");});
+ cloudEvents.forEach((e,i)=>push("class-"+(e.id||i),e.title,e.event_date,e.start_time,e.note,!e.start_time));
+ entries.forEach(e=>push("lesson-"+(e.id||e.lesson_date+"-"+e.lesson_number),e.subject,e.lesson_date,e.start_time,"Урок · кабинет "+(e.room||"не указан"),false));
+ lines.push("END:VCALENDAR");
+ const blob=new Blob([lines.join("\r\n")+"\r\n"],{type:"text/calendar;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="school-hub-calendar.ics";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+}
+document.querySelector("#exportCalendarIcs")?.addEventListener("click",exportCalendarIcs);
+document.querySelector("#monthPrev").onclick=()=>{monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()-1,1);renderCalendar();loadCloudEvents();};
 document.querySelector("#monthNext").onclick=()=>{monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,1);renderCalendar();loadCloudEvents();};
 document.querySelector("#addEventOpen").onclick=()=>{const f=document.querySelector("#eventForm");f.hidden=!f.hidden;document.querySelector("#eventDate").value=iso(selected);};
 document.querySelector("#eventCancel").onclick=()=>{document.querySelector("#eventForm").hidden=true;};
@@ -669,6 +674,7 @@ let globalSearchTimer=null;
   results.slice(0,30).forEach(r=>{const b=document.createElement("button");b.type="button";b.className="global-search-result";const strong=document.createElement("strong");strong.textContent=r.title;const small=document.createElement("small");small.textContent=r.type+" · "+r.detail;b.append(strong,small);b.onclick=()=>{host.hidden=true;document.querySelector("#globalSearchInput").value="";activateTab(r.tab);};host.append(b);});
   if(!results.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="Ничего не найдено.";host.append(empty);}
  }
+ document.querySelector("#searchToggle")?.addEventListener("click",()=>{const panel=document.querySelector("#globalSearchPanel"),button=document.querySelector("#searchToggle");panel.hidden=!panel.hidden;button.setAttribute("aria-expanded",String(!panel.hidden));if(!panel.hidden)document.querySelector("#globalSearchInput")?.focus();else document.querySelector("#globalSearchResults").hidden=true;});
  document.querySelector("#globalSearchInput")?.addEventListener("input",e=>{clearTimeout(globalSearchTimer);const value=e.target.value;globalSearchTimer=setTimeout(()=>runGlobalSearch(value),220);});
  document.querySelector("#todayMode").onclick=()=>{selected=new Date();selected.setHours(0,0,0,0);monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);renderDays();renderCalendar();renderSelectedEvents();loadSchedule();activateTab("schedule");};
 document.querySelector("#addLessonOpen").onclick=()=>{const form=document.querySelector("#lessonForm");if(!form.hidden&&editingLessonId===null){form.hidden=true;return;}editingLessonId=null;form.reset();document.querySelector("#lessonDate").value=iso(selected);document.querySelector("#lessonMessage").textContent="";document.querySelector("#lessonForm button[type=submit]").textContent="Добавить в расписание";document.querySelector("#addLessonOpen").textContent="＋ Добавить урок";form.hidden=false;};
