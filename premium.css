@@ -69,3 +69,12 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 
 .tab-badge{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;margin-left:4px;border-radius:999px;background:var(--accent);color:#fff;font-size:9px;font-weight:800;vertical-align:middle}
 .tab-badge[hidden]{display:none}
+
+.global-search-panel{position:relative;margin:-7px 0 14px;padding:13px;border:1px solid var(--line);border-radius:17px;background:var(--panel);z-index:5}
+.global-search-panel[hidden],.global-search-results[hidden]{display:none}
+.global-search-panel label{display:block;color:var(--muted);font-size:11px;margin-bottom:7px}
+.global-search-panel input{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--premium-glass,var(--panel));color:var(--text);font:inherit}
+.global-search-results{display:grid;gap:6px;max-height:300px;overflow:auto;margin-top:8px}
+.global-search-result{display:grid;gap:3px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--premium-glass,var(--panel));color:var(--text)}
+.global-search-result small{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+#exportCalendarIcs{white-space:nowrap}
