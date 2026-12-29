@@ -119,13 +119,13 @@ final class SupabaseService{
   else{try await db().from("class_homework_completions").delete().eq("homework_id",value:String(id)).eq("user_id",value:userID.uuidString).execute()}
  }
  func messages(groupID:Int64)async throws->[ChatMessage]{
-  try await db().from("class_messages").select().eq("group_id",value:groupID).order("created_at",ascending:true).limit(150).execute().value
+  try await db().from("class_messages").select().eq("group_id",value:String(groupID)).order("created_at",ascending:true).limit(150).execute().value
  }
  func sendMessage(groupID:Int64,userID:UUID,body:String)async throws{
   try await db().from("class_messages").insert(ChatMessageInsert(group_id:groupID,sender_id:userID,body:body,reply_to_id:nil)).execute()
  }
  func members(groupID:Int64)async throws->[ClassMember]{
-  try await db().from("class_members").select("user_id,group_id,member_role,joined_at").eq("group_id",value:groupID).order("joined_at",ascending:true).execute().value
+  try await db().from("class_members").select("user_id,group_id,member_role,joined_at").eq("group_id",value:String(groupID)).order("joined_at",ascending:true).execute().value
  }
  func profiles(userIDs:[UUID])async throws->[ClassmateProfile]{
   guard !userIDs.isEmpty else{return []}
