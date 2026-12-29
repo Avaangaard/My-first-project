@@ -80,3 +80,9 @@ test("recurring personal calendar events are supported", () => {
  assert.match(html,/id="eventRecurrence"/); assert.match(app,/isRecurringOnDate/);
  assert.match(app,/recurrence:item.recurrence/);
 });
+
+test("personal calendar events can be moved by drag and drop", () => {
+ const app=read("../app.js"), css=read("../premium.css");
+ assert.match(app,/function moveCalendarEvent/); assert.match(app,/dataTransfer\?\.setData/);
+ assert.match(app,/addEventListener\("drop"/); assert.match(css,/calendar-cell\.drag-over/);
+});
