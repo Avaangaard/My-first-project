@@ -9,7 +9,7 @@ test("Supabase session is explicitly persisted and refreshed", () => {
 test("secondary-tab handlers are registered once", () => { assert.match(app,/let extraTabsHandlersBound\s*=\s*false/); assert.match(app,/if\(!extraTabsHandlersBound\)\s*\{/); assert.match(app,/extraTabsHandlersBound\s*=\s*true/); });
 test("interface settings cannot be hidden", () => { assert.match(settings,/filter\(id\s*=>\s*id\s*!==\s*"interfaceSettings"\)/); assert.match(settings,/button\.dataset\.tab\s*!==\s*"interfaceSettings"/); assert.match(settings,/checkbox\.disabled\s*=\s*id\s*===\s*"interfaceSettings"/); });
 test("optimization refresh targets the actual history view button", () => { assert.match(optimization,/refreshHistoryExtra/); assert.match(html,/id="refreshHistoryExtra"/); });
-test("every declared tab view exists and HTML ids are unique", () => { const defs=app.match(/const extraTabDefs=\[([\s\S]*?)\];/)?.[1]||""; const tabs=[...defs.matchAll(/\["([A-Za-z]+)","[^"]*","[^"]*"\]/g)].map(m=>m[1]); for(const tab of tabs)assert.match(html,new RegExp('id="'+tab+'View"')); assert.match(html,/id="controlCenterView"/); const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]); const duplicates=ids.filter((id,index)=>ids.indexOf(id)!==index); assert.deepEqual([...new Set(duplicates)],[]); });
+test("every declared tab view exists and HTML ids are unique", () => { const defs=app.match(/const extraTabGroups=\[([\s\S]*?)\n\];/)?.[1]||""; const tabs=[...defs.matchAll(/\["([A-Za-z]+)","[^"]*","[^"]*"\]/g)].map(m=>m[1]); for(const tab of tabs)assert.match(html,new RegExp('id="'+tab+'View"')); assert.match(html,/id="controlCenterView"/); const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]); const duplicates=ids.filter((id,index)=>ids.indexOf(id)!==index); assert.deepEqual([...new Set(duplicates)],[]); });
 test("dashboard and homework views are wired", () => {
  assert.match(html,/id="dashboardView"/); assert.match(html,/id="homeworkView"/);
  assert.match(app,/"homework","✎","Домашние задания"/); assert.match(app,/window\.loadClassHomework/);
@@ -49,7 +49,7 @@ test("School Hub 2.0 is wired into navigation and accessible UI", () => {
  assert.match(html,/id="sh20GradeForm"/);
  assert.match(html,/id="sh20PollForm"/);
  assert.match(html,/id="sh20VoiceRecord"/);
- assert.match(app,/\["school2","✦","School Hub 2\.0"\]/);
+ assert.match(app,/\["school2","✦","Учебный центр"\]/);
  assert.match(app,/schoolhub:notes-synced/);
  assert.match(sw,/school-schedule-calendar-v33/);
  assert.match(sw,/school-hub-2\.js/);
@@ -85,4 +85,15 @@ test("personal calendar events can be moved by drag and drop", () => {
  const app=read("../app.js"), css=read("../premium.css");
  assert.match(app,/function moveCalendarEvent/); assert.match(app,/dataTransfer\?\.setData/);
  assert.match(app,/addEventListener\("drop"/); assert.match(css,/calendar-cell\.drag-over/);
+});
+
+test("secondary navigation is grouped by purpose", () => {
+ const app=read("../app.js"), css=read("../premium.css");
+ assert.match(app,/title:"Учёба"/);
+ assert.match(app,/title:"Общение"/);
+ assert.match(app,/title:"Личное"/);
+ assert.match(app,/title:"Администрирование"/);
+ assert.match(app,/extra-tab-group-items/);
+ assert.match(css,/\.extra-tab-group-head/);
+ assert.match(css,/\.extra-tab-group-items/);
 });
