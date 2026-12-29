@@ -448,7 +448,7 @@ async function loadCloudEvents(){
  if(!navigator.onLine){cloudEvents=readStore(cloudKey,[]).filter(x=>x.event_date>=iso(from)&&x.event_date<=iso(to));personalEvents=readStore(personalKey,[]).filter(x=>x.event_date>=iso(from)&&x.event_date<=iso(to));}
  else{
   if(!currentUser||userProfile?.schedule_mode==="shared_10a"){const r=await db.from("schedule_events").select("*").eq("class_name","10А").gte("event_date",iso(from)).lte("event_date",iso(to)).order("event_date");if(!r.error){cloudEvents=r.data||[];saveStore(cloudKey,[...readStore(cloudKey,[]).filter(x=>x.event_date<iso(from)||x.event_date>iso(to)),...cloudEvents]);}else cloudEvents=readStore(cloudKey,[]).filter(x=>x.event_date>=iso(from)&&x.event_date<=iso(to));}
-  if(currentUser){const r=await db.from("user_calendar_events").select("*").gte("event_date",iso(from)).lte("event_date",iso(to)).order("event_date");if(!r.error){personalEvents=r.data||[];saveStore(personalKey,[...readStore(personalKey,[]).filter(x=>x.event_date<iso(from)||x.event_date>iso(to)),...personalEvents]);}else personalEvents=readStore(personalKey,[]).filter(x=>x.event_date>=iso(from)&&x.event_date<=iso(to));}
+  if(currentUser){const [normal,recurring]=await Promise.all([db.from("user_calendar_events").select("*").gte("event_date",iso(from)).lte("event_date",iso(to)).order("event_date"),db.from("user_calendar_events").select("*").in("recurrence",["daily","weekly","monthly"]).lte("event_date",iso(to)).order("event_date")]);if(!normal.error){const combined=[...(normal.data||[]),...(recurring.error?[]:(recurring.data||[]))];personalEvents=[...new Map(combined.map(x=>[x.id,x])).values()];saveStore(personalKey,[...readStore(personalKey,[]).filter(x=>x.event_date<iso(from)||x.event_date>iso(to)),...personalEvents]);}else personalEvents=readStore(personalKey,[]).filter(x=>x.event_date>=iso(from)&&x.event_date<=iso(to));}
  }
  renderCalendar();renderSelectedEvents();scheduleSmartNotifications();loadHistory();
 }
@@ -461,10 +461,19 @@ function staticEventsForDate(date){
  const day=iso(date);schoolBreaks.filter(x=>day>=x.start&&day<=x.end).forEach(x=>out.push({title:x.title,kind:"vacation",note:x.start===x.end?"":`${new Date(x.start+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"long"})} — ${new Date(x.end+"T12:00:00").toLocaleDateString("ru-RU",{day:"numeric",month:"long"})}`}));
  return out;
 }
-function allEventsForDate(date){
+function isRecurringOnDate(event,date){
+  const start=new Date(event.event_date+"T12:00:00"),target=new Date(date);target.setHours(12,0,0,0);
+  if(target<start)return false;
+  const diff=Math.round((target-start)/86400000);
+  if(event.recurrence==="daily")return true;
+  if(event.recurrence==="weekly")return diff%7===0;
+  if(event.recurrence==="monthly")return start.getDate()===target.getDate();
+  return event.event_date===iso(target);
+ }
+ function allEventsForDate(date){
  const key=iso(date);
  const remote=cloudEvents.filter(x=>x.event_date===key).map(x=>({title:x.title,note:x.note,start_time:x.start_time,kind:"plan",source:"cloud"}));
- const personal=personalEvents.filter(x=>x.event_date===key).map(x=>({id:x.id,title:x.title,note:x.note,start_time:x.start_time,kind:"plan",source:"personal"}));
+ const personal=personalEvents.filter(x=>x.event_date===key||(["daily","weekly","monthly"].includes(x.recurrence)&&isRecurringOnDate(x,date))).map(x=>({id:x.id,title:x.title,note:x.note,start_time:x.start_time,recurrence:x.recurrence||"none",kind:"plan",source:"personal"}));
  const local=localEvents.filter(x=>x.date===key).map(x=>({...x,kind:"plan",source:"local"}));
  return [...staticEventsForDate(date),...remote,...personal,...local];
 }
@@ -483,9 +492,23 @@ function renderSelectedEvents(){
  const title=document.querySelector("#calendarDayTitle");title.textContent=selected.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
  const host=document.querySelector("#selectedEvents");const events=allEventsForDate(selected);host.innerHTML="";
  if(!events.length){host.innerHTML='<div class="empty">На эту дату событий нет.</div>';return;}
- events.forEach(e=>{const card=document.createElement("article");card.className="event-card "+e.kind;const top=document.createElement("div");top.className="event-title";top.textContent=e.title;const tag=document.createElement("span");tag.className="event-tag";tag.textContent=e.kind==="holiday"?"Праздник":e.kind==="memorial"?"Памятная дата":e.kind==="vacation"?"Каникулы":"Мой план";card.append(top,tag);if(e.start_time){const time=document.createElement("div");time.className="event-meta";time.textContent=e.start_time.slice(0,5);card.append(time);}if(e.note){const note=document.createElement("div");note.className="event-meta";note.textContent=e.note;card.append(note);}if(e.source==="personal"&&navigator.onLine){const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=async()=>{const {error}=await db.from("user_calendar_events").delete().eq("id",e.id);if(!error)loadCloudEvents();};card.append(del);}if(e.source==="local"){const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=()=>{localEvents=localEvents.filter(x=>x.id!==e.id);saveStore(scopedKey("schoolCalendarEvents"),localEvents);renderCalendar();renderSelectedEvents();};card.append(del);}host.append(card);});
+ events.forEach(e=>{const card=document.createElement("article");card.className="event-card "+e.kind;const top=document.createElement("div");top.className="event-title";top.textContent=e.title;const tag=document.createElement("span");tag.className="event-tag";tag.textContent=e.kind==="holiday"?"Праздник":e.kind==="memorial"?"Памятная дата":e.kind==="vacation"?"Каникулы":"Мой план";card.append(top,tag);if(e.start_time){const time=document.createElement("div");time.className="event-meta";time.textContent=e.start_time.slice(0,5);card.append(time);}if(e.note){const note=document.createElement("div");note.className="event-meta";note.textContent=e.note;card.append(note);}if(e.source==="personal"&&navigator.onLine){const del=document.createElement("button");del.className="delete-btn";del.textContent=e.recurrence&&e.recurrence!=="none"?"Удалить серию":"Удалить";del.onclick=async()=>{const {error}=await db.from("user_calendar_events").delete().eq("id",e.id);if(!error)loadCloudEvents();};card.append(del);}if(e.source==="local"){const del=document.createElement("button");del.className="delete-btn";del.textContent="Удалить";del.onclick=()=>{localEvents=localEvents.filter(x=>x.id!==e.id);saveStore(scopedKey("schoolCalendarEvents"),localEvents);renderCalendar();renderSelectedEvents();};card.append(del);}host.append(card);});
 }
-document.querySelector("#monthPrev").onclick=()=>{monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()-1,1);renderCalendar();loadCloudEvents();};
+function icsEscape(value){return String(value||"").replace(/\\\\/g,"\\\\\\\\").replace(/\n/g,"\\\\n").replace(/,/g,"\\\\,").replace(/;/g,"\\\\;");}
+ function exportCalendarIcs(){
+  const stamp=d=>d.toISOString().replace(/[-:]/g,"").replace(/\\.\\d{3}Z$/,"Z");
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//School Hub//Calendar 2.1//RU","CALSCALE:GREGORIAN","METHOD:PUBLISH"];
+  const push=(uid,title,date,time,note,allDay=false)=>{const day=String(date||"").replace(/-/g,"");if(!/^\\d{8}$/.test(day))return;lines.push("BEGIN:VEVENT","UID:"+icsEscape(uid)+"@schoolhub","DTSTAMP:"+stamp(new Date()),allDay?"DTSTART;VALUE=DATE:"+day:"DTSTART:"+day+"T"+String(time||"09:00").replace(":","")+"00", "SUMMARY:"+icsEscape(title),"DESCRIPTION:"+icsEscape(note),"END:VEVENT");};
+  const seen=new Set();
+  personalEvents.forEach(e=>{if(seen.has(e.id))return;seen.add(e.id);push("personal-"+e.id,e.title,e.event_date,e.start_time,e.note,!e.start_time);});
+  cloudEvents.forEach((e,i)=>push("class-"+(e.id||i),e.title,e.event_date,e.start_time,e.note,!e.start_time));
+  entries.forEach(e=>push("lesson-"+(e.id||e.lesson_date+"-"+e.lesson_number),e.subject,e.lesson_date,e.start_time,"Урок · кабинет "+(e.room||"не указан"),false));
+  lines.push("END:VCALENDAR");
+  const blob=new Blob([lines.join("\\r\\n")],{type:"text/calendar;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download="school-hub-calendar.ics";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+ }
+ document.querySelector("#exportCalendarIcs")?.addEventListener("click",exportCalendarIcs);
+ document.querySelector("#monthPrev").onclick=()=>{monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()-1,1);renderCalendar();loadCloudEvents();};
 document.querySelector("#monthNext").onclick=()=>{monthCursor=new Date(monthCursor.getFullYear(),monthCursor.getMonth()+1,1);renderCalendar();loadCloudEvents();};
 document.querySelector("#addEventOpen").onclick=()=>{const f=document.querySelector("#eventForm");f.hidden=!f.hidden;document.querySelector("#eventDate").value=iso(selected);};
 document.querySelector("#eventCancel").onclick=()=>{document.querySelector("#eventForm").hidden=true;};
@@ -493,8 +516,8 @@ document.querySelector("#eventForm").onsubmit=async e=>{
  e.preventDefault();if(!navigator.onLine){alert("Для изменения календаря подключись к интернету.");return;}const title=document.querySelector("#eventTitle").value.trim();if(!title)return;
  const wantsReminder=document.querySelector("#eventReminder").checked;
  if(wantsReminder&&"Notification"in window&&Notification.permission==="default"){try{await Notification.requestPermission();}catch{}}
- const item={id:Date.now(),title,date:document.querySelector("#eventDate").value,time:document.querySelector("#eventTime").value,note:document.querySelector("#eventNote").value.trim(),reminder:wantsReminder};
- if(currentUser){const {error}=await db.from("user_calendar_events").insert({event_date:item.date,title:item.title,start_time:item.time||null,note:item.note||null});if(error){alert("Не удалось сохранить событие: "+error.message);return;}await loadCloudEvents();}else{localEvents.push(item);saveStore("schoolCalendarEvents",localEvents);}selected=new Date(item.date+"T12:00:00");monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);document.querySelector("#eventForm").reset();document.querySelector("#eventForm").hidden=true;renderCalendar();renderSelectedEvents();scheduleNotifications();
+ const item={id:Date.now(),title,date:document.querySelector("#eventDate").value,time:document.querySelector("#eventTime").value,note:document.querySelector("#eventNote").value.trim(),recurrence:document.querySelector("#eventRecurrence").value,reminder:wantsReminder};
+ if(currentUser){const {error}=await db.from("user_calendar_events").insert({event_date:item.date,title:item.title,start_time:item.time||null,note:item.note||null,recurrence:item.recurrence});if(error){alert("Не удалось сохранить событие: "+error.message);return;}await loadCloudEvents();}else{localEvents.push(item);saveStore("schoolCalendarEvents",localEvents);}selected=new Date(item.date+"T12:00:00");monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);document.querySelector("#eventForm").reset();document.querySelector("#eventForm").hidden=true;renderCalendar();renderSelectedEvents();scheduleNotifications();
 };
 
 async function loadHistory(){
@@ -627,7 +650,27 @@ function renderNotes(){
 }
 window.setSchoolNotes = rows => {notes=Array.isArray(rows)?rows:[];renderNotes();};
 window.addEventListener("schoolhub:notes-synced",renderNotes);
-document.querySelector("#todayMode").onclick=()=>{selected=new Date();selected.setHours(0,0,0,0);monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);renderDays();renderCalendar();renderSelectedEvents();loadSchedule();activateTab("schedule");};
+let globalSearchTimer=null;
+ async function runGlobalSearch(query){
+  const host=document.querySelector("#globalSearchResults");if(!host)return;host.replaceChildren();
+  const q=query.trim().toLocaleLowerCase("ru-RU");if(q.length<2){host.hidden=true;return;}host.hidden=false;
+  const results=[];
+  const add=(type,title,detail,tab)=>{if((title+" "+detail).toLocaleLowerCase("ru-RU").includes(q))results.push({type,title,detail,tab});};
+  entries.forEach(x=>add("Урок",x.subject,[x.lesson_date,x.start_time,x.room].filter(Boolean).join(" · "),"schedule"));
+  personalEvents.forEach(x=>add("Событие",x.title,[x.event_date,x.note].filter(Boolean).join(" · "),"calendar"));
+  cloudEvents.forEach(x=>add("Событие класса",x.title,[x.event_date,x.note].filter(Boolean).join(" · "),"calendar"));
+  notes.forEach(x=>add("Заметка",x.title,x.body||"","notes"));
+  if(currentUser&&navigator.onLine){
+   const [hw,nt]=await Promise.all([db.from("class_homework").select("subject,title,description,due_at").ilike("title","%"+query.trim().replace(/[%_]/g,"") +"%").limit(15),db.from("personal_notes").select("title,body").eq("user_id",currentUser.id).ilike("title","%"+query.trim().replace(/[%_]/g,"")+"%").limit(15)]);
+   if(!hw.error)(hw.data||[]).forEach(x=>add("Задание",x.title,[x.subject,x.description,x.due_at].filter(Boolean).join(" · "),"homework"));
+   if(!nt.error)(nt.data||[]).forEach(x=>add("Заметка",x.title,x.body||"","notes"));
+  }
+  host.replaceChildren();
+  results.slice(0,30).forEach(r=>{const b=document.createElement("button");b.type="button";b.className="global-search-result";const strong=document.createElement("strong");strong.textContent=r.title;const small=document.createElement("small");small.textContent=r.type+" · "+r.detail;b.append(strong,small);b.onclick=()=>{host.hidden=true;document.querySelector("#globalSearchInput").value="";activateTab(r.tab);};host.append(b);});
+  if(!results.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="Ничего не найдено.";host.append(empty);}
+ }
+ document.querySelector("#globalSearchInput")?.addEventListener("input",e=>{clearTimeout(globalSearchTimer);const value=e.target.value;globalSearchTimer=setTimeout(()=>runGlobalSearch(value),220);});
+ document.querySelector("#todayMode").onclick=()=>{selected=new Date();selected.setHours(0,0,0,0);monthCursor=new Date(selected.getFullYear(),selected.getMonth(),1);renderDays();renderCalendar();renderSelectedEvents();loadSchedule();activateTab("schedule");};
 document.querySelector("#addLessonOpen").onclick=()=>{const form=document.querySelector("#lessonForm");if(!form.hidden&&editingLessonId===null){form.hidden=true;return;}editingLessonId=null;form.reset();document.querySelector("#lessonDate").value=iso(selected);document.querySelector("#lessonMessage").textContent="";document.querySelector("#lessonForm button[type=submit]").textContent="Добавить в расписание";document.querySelector("#addLessonOpen").textContent="＋ Добавить урок";form.hidden=false;};
 function openLessonEditor(x){editingLessonId=x.id;document.querySelector("#lessonDate").value=x.lesson_date;document.querySelector("#lessonNumber").value=x.lesson_number;document.querySelector("#lessonSubject").value=x.subject;document.querySelector("#lessonRoom").value=x.room||"";document.querySelector("#lessonStart").value=x.start_time.slice(0,5);document.querySelector("#lessonEnd").value=x.end_time.slice(0,5);document.querySelector("#lessonMessage").textContent="Изменения сохранятся только в твоём расписании.";document.querySelector("#lessonForm button[type=submit]").textContent="Сохранить изменения";document.querySelector("#addLessonOpen").textContent="＋ Добавить другой урок";document.querySelector("#lessonForm").hidden=false;document.querySelector("#lessonForm").scrollIntoView({behavior:"smooth",block:"nearest"});}
 document.querySelector("#lessonCancel").onclick=()=>{editingLessonId=null;document.querySelector("#lessonForm").reset();document.querySelector("#lessonForm").hidden=true;document.querySelector("#addLessonOpen").textContent="＋ Добавить урок";};
