@@ -75,16 +75,16 @@ import WidgetKit
   }catch{errorMessage=error.localizedDescription}
  }
  func reviewJoin(_ id:Int64,approve:Bool)async{
-  do{let result=try await service.reviewJoinRequest(id:id,approve:approve);classAccessMessage=result=="approved" ? "Заявка одобрена.":"Заявка обработана: \(result)";await loadAdminData()}
+  do{let result=try await service.reviewJoinRequest(id:id,approve:approve);classAccessMessage=result=="approved" ? "Заявка одобрена.":"Заявка обработана: \\(result)";await loadAdminData()}
   catch{errorMessage=error.localizedDescription}
  }
  func reviewCreation(_ id:Int64,approve:Bool)async{
   guard isPlatformCreator else{return}
-  do{let result=try await service.reviewCreationRequest(id:id,approve:approve);classAccessMessage=result=="approved" ? "Класс создан, пользователь добавлен как участник.":"Заявка обработана: \(result)";await loadAdminData()}
+  do{let result=try await service.reviewCreationRequest(id:id,approve:approve);classAccessMessage=result=="approved" ? "Класс создан, пользователь добавлен как участник.":"Заявка обработана: \\(result)";await loadAdminData()}
   catch{errorMessage=error.localizedDescription}
  }
  func rotateInvite(_ groupID:Int64)async{
-  do{let code=try await service.rotateInvite(groupID:groupID);classAccessMessage="Новый код приглашения: \(code)";await loadAdminData()}
+  do{let code=try await service.rotateInvite(groupID:groupID);classAccessMessage="Новый код приглашения: \\(code)";await loadAdminData()}
   catch{errorMessage=error.localizedDescription}
  }
  func removeMember(groupID:Int64,userID:UUID)async{
@@ -119,19 +119,17 @@ import WidgetKit
    groupID=membership?.group_id;memberRole=membership?.member_role ?? (isPlatformAdmin ? "Администратор":"Нет класса")
    await loadSchedule(around:.now, profile:profile)
    notes=(try? await service.notes(userID:userID)) ?? []
-   let monthStart=cal.dateInterval(of:.month,for:today)?.start ?? monday
-   let monthEnd=cal.dateInterval(of:.month,for:today)?.end ?? sunday
-   events=(try? await service.calendarEvents(from:f.string(from:monthStart),to:f.string(from:monthEnd.addingTimeInterval(-1)))) ?? []
+   await refreshCalendar(around:.now)
    notifications=(try? await service.notifications(userID:userID)) ?? []
    if let groupID{
     homework=(try? await service.homework(groupID:groupID)) ?? []
-    completedHomework=(try? await service.completedHomework(userID:userID,ids:homework.map(\.id))) ?? []
+    completedHomework=(try? await service.completedHomework(userID:userID,ids:homework.map(\\.id))) ?? []
     messages=(try? await service.messages(groupID:groupID)) ?? []
     members=(try? await service.members(groupID:groupID)) ?? []
-    let profiles=(try? await service.profiles(userIDs:members.map(\.user_id))) ?? []
+    let profiles=(try? await service.profiles(userIDs:members.map(\\.user_id))) ?? []
     memberNames=Dictionary(uniqueKeysWithValues:profiles.compactMap{p in p.display_name.map{(p.user_id,$0)}})
    }else{homework=[];completedHomework=[];messages=[];members=[];memberNames=[:]}
-   WidgetSnapshotStore.save(WidgetSnapshot(className:className,updatedAt:.now,lessons:lessons.compactMap(\.widgetLesson)))
+   WidgetSnapshotStore.save(WidgetSnapshot(className:className,updatedAt:.now,lessons:lessons.compactMap(\\.widgetLesson)))
    WidgetCenter.shared.reloadAllTimelines()
    await syncLiveActivity()
   }catch{errorMessage=error.localizedDescription}
@@ -154,7 +152,7 @@ import WidgetKit
   formatter.dateFormat="yyyy-MM-dd"
   do{
    lessons=try await service.lessons(profile:profile,from:formatter.string(from:monday),to:formatter.string(from:sunday))
-   WidgetSnapshotStore.save(WidgetSnapshot(className:className,updatedAt:.now,lessons:lessons.compactMap(\.widgetLesson)))
+   WidgetSnapshotStore.save(WidgetSnapshot(className:className,updatedAt:.now,lessons:lessons.compactMap(\\.widgetLesson)))
    WidgetCenter.shared.reloadAllTimelines()
    await syncLiveActivity()
   }catch{errorMessage=error.localizedDescription}
@@ -166,7 +164,7 @@ import WidgetKit
    for activity in active { await activity.end(nil, dismissalPolicy: .immediate) }
    return
   }
-  let upcoming = lessons.compactMap(\.widgetLesson).filter { $0.startsAt >= current.lesson.endsAt }.sorted { $0.startsAt < $1.startsAt }.first
+  let upcoming = lessons.compactMap(\\.widgetLesson).filter { $0.startsAt >= current.lesson.endsAt }.sorted { $0.startsAt < $1.startsAt }.first
   let state = SchoolHubActivityAttributes.ContentState(subject: current.lesson.subject, room: current.lesson.room, endsAt: current.lesson.endsAt, nextSubject: upcoming?.subject)
   let content = ActivityContent(state: state, staleDate: current.lesson.endsAt)
   if let activity = active.first { await activity.update(content) }
@@ -182,7 +180,7 @@ import WidgetKit
  func addEvent(date:String,title:String,time:String?,note:String?)async{do{try await service.addCalendarEvent(date:date,title:title,time:time,note:note);await refresh()}catch{errorMessage=error.localizedDescription}}
  func deleteEvent(_ e:SchoolCalendarEvent)async{do{try await service.deleteCalendarEvent(id:e.id.rawValue);events.removeAll{$0.id==e.id}}catch{errorMessage=error.localizedDescription}}
  func toggleHomework(_ h:HomeworkItem)async{guard let id=try? await service.currentUserID() else{return};let done = !completedHomework.contains(h.id);do{try await service.setHomeworkCompleted(id:h.id,userID:id,completed:done);if done{completedHomework.insert(h.id)}else{completedHomework.remove(h.id)}}catch{errorMessage=error.localizedDescription}}
- func refreshChat()async{guard let groupID else{return};do{messages=try await service.messages(groupID:groupID);let ids=Array(Set(messages.map(\.sender_id)));let profiles=try await service.profiles(userIDs:ids);memberNames=Dictionary(uniqueKeysWithValues:profiles.compactMap{p in p.display_name.map{(p.user_id,$0)}})}catch{errorMessage=error.localizedDescription}}
+ func refreshChat()async{guard let groupID else{return};do{messages=try await service.messages(groupID:groupID);let ids=Array(Set(messages.map(\\.sender_id)));let profiles=try await service.profiles(userIDs:ids);memberNames=Dictionary(uniqueKeysWithValues:profiles.compactMap{p in p.display_name.map{(p.user_id,$0)}})}catch{errorMessage=error.localizedDescription}}
  func refreshCalendar(around date:Date)async{let cal=Calendar.current;guard let interval=cal.dateInterval(of:.month,for:date)else{return};let f=DateFormatter();f.locale=Locale(identifier:"en_US_POSIX");f.dateFormat="yyyy-MM-dd";do{events=try await service.calendarEvents(from:f.string(from:interval.start),to:f.string(from:interval.end.addingTimeInterval(-1)))}catch{errorMessage=error.localizedDescription}}
  func sendMessage(_ text:String)async{guard let groupID,let id=try? await service.currentUserID() else{return};do{try await service.sendMessage(groupID:groupID,userID:id,body:text);await refreshChat()}catch{errorMessage=error.localizedDescription}}
  func markRead(_ n:ClassNotification)async{do{try await service.markNotificationRead(id:n.id.rawValue);if let i=notifications.firstIndex(where:{$0.id==n.id}){notifications[i]=ClassNotification(id:n.id,title:n.title,body:n.body,notification_type:n.notification_type,created_at:n.created_at,read_at:ISO8601DateFormatter().string(from:.now))}}catch{errorMessage=error.localizedDescription}}
