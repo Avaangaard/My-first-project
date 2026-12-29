@@ -140,14 +140,28 @@ extraTabsToggle.addEventListener("click",()=>setExtraTabsExpanded(extraTabsPanel
 setExtraTabsExpanded(localStorage.getItem(scopedKey("extraTabsExpanded"))==="1");
 function registerExtraTab(button){const nav=document.querySelector("#extraTabsNav");nav.append(button);extraTabsEmpty.hidden=nav.children.length>0;}
 let activeClassGroupId=null, classChatChannel=null, chatReplyTarget=null;
-const extraTabDefs=[
- ["homework","✎","Домашние задания"],["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"],["holidays","☼","Праздники и каникулы"],
- ["history","↺","История"],["management","⚙","Управление"],["profile","◉","Мой профиль"],["interfaceSettings","☷","Настройки интерфейса"],["optimization","⌁","Оптимизация"],["school2","✦","School Hub 2.0"]
+const extraTabGroups=[
+ {title:"Учёба",description:"Задания, календарные даты и учебные инструменты",tabs:[["homework","✎","Домашние задания"],["holidays","☼","Праздники и каникулы"],["school2","✦","Учебный центр"]]},
+ {title:"Общение",description:"Всё, что связано с классом",tabs:[["chat","▤","Чат класса"],["members","♙","Участники"],["notifications","♧","Уведомления"]]},
+ {title:"Личное",description:"История и оформление приложения",tabs:[["history","↺","История изменений"],["profile","◉","Мой профиль"],["interfaceSettings","☷","Настройки интерфейса"],["optimization","⌁","Оптимизация"]]},
+ {title:"Администрирование",description:"Инструменты управления доступны по роли",tabs:[["management","⚙","Управление классом"]]}
 ];
 let extraTabsHandlersBound=false;
 function setupExtraTabs(){
  const nav=document.querySelector("#extraTabsNav");nav.innerHTML="";
- const tabs=[...extraTabDefs];if(currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5")tabs.push(["controlCenter","⌘","Центр управления"]);tabs.forEach(([key,icon,label])=>{const b=document.createElement("button");b.type="button";b.className="tab-btn";b.dataset.tab=key;b.innerHTML="<span>"+icon+"</span>"+label;b.addEventListener("click",()=>activateTab(key));registerExtraTab(b);});
+ const groups=extraTabGroups.map(group=>({...group,tabs:[...group.tabs]}));
+ if(currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5")groups.push({title:"Панель создателя",description:"Глобальные настройки и контроль платформы",tabs:[["controlCenter","⌘","Центр управления"]]});
+ groups.forEach(group=>{
+  const section=document.createElement("section");section.className="extra-tab-group";
+  const head=document.createElement("div");head.className="extra-tab-group-head";
+  const title=document.createElement("h3");title.textContent=group.title;
+  const description=document.createElement("p");description.textContent=group.description;
+  head.append(title,description);section.append(head);
+  const items=document.createElement("div");items.className="extra-tab-group-items";items.setAttribute("role","group");items.setAttribute("aria-label",group.title);
+  group.tabs.forEach(([key,icon,label])=>{const b=document.createElement("button");b.type="button";b.className="tab-btn";b.dataset.tab=key;b.innerHTML="<span aria-hidden='true'>"+icon+"</span>"+label;b.addEventListener("click",()=>activateTab(key));items.append(b);});
+  section.append(items);nav.append(section);
+ });
+ extraTabsEmpty.hidden=nav.children.length>0;
  document.querySelector("#classAccessPanel")?.setAttribute("data-management-panel","true");
  const creator=currentUser?.id==="74aceade-0c98-428a-a4b3-aeadc0dcd7d5";
  if(creator){const ga=document.querySelector("#globalAdminArea"),target=document.querySelector("#controlCenterContent");if(ga&&target&&!target.contains(ga))target.append(ga);}
